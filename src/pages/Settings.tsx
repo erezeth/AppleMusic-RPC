@@ -150,7 +150,7 @@ export function Settings({ snapshot, updateConfig }: SettingsProps) {
         </dl>
         <ul className="mt-2 space-y-1.5 border-t border-white/5 pt-3 text-xs leading-relaxed text-zinc-500">
           <li>Album art in Discord is not possible without hosting it; the dashboard shows it instead.</li>
-          <li>Discord renders third-party apps as "Playing", not "Listening to".</li>
+          <li>Discord shows "Listening to" (activity type Listening) with a timestamp-driven progress bar.</li>
           <li>Only the Apple Music Store app is detected; iTunes classic is not supported.</li>
         </ul>
       </Section>

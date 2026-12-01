@@ -155,9 +155,11 @@ mod tests {
     #[test]
     fn save_load_roundtrip() {
         let dir = tmpdir("roundtrip");
-        let mut cfg = Config::default();
-        cfg.show_album = false;
-        cfg.clear_delay_ms = 750;
+        let cfg = Config {
+            show_album: false,
+            clear_delay_ms: 750,
+            ..Config::default()
+        };
         cfg.save(&dir).unwrap();
         let (loaded, warning) = Config::load(&dir);
         assert!(warning.is_none());

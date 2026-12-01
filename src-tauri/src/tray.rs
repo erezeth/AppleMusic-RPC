@@ -6,7 +6,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 pub const TRAY_ID: &str = "main";
 
-pub fn init(app: &AppHandle) -> tauri::Result<()> {
+pub fn init(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let show = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let status = MenuItem::with_id(app, "tray_status", "Discord: …", false, None::<&str>)?;
@@ -32,7 +32,8 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     builder.on_menu_event(on_menu).build(app)?;
-    Ok(())
+    
+    Ok(menu) 
 }
 
 fn on_menu(app: &AppHandle, event: MenuEvent) {

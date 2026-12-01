@@ -6,8 +6,8 @@ use crate::media::{now_ms, MediaEvent, MediaState, Track};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::menu::MenuItemKind;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::menu::{Menu, MenuItemKind};
+use tauri::{AppHandle, Emitter};
 use tokio::sync::mpsc::UnboundedSender;
 
 #[derive(Clone, Serialize)]
@@ -35,9 +35,8 @@ pub struct AppState {
     app: AppHandle,
     presence_tx: UnboundedSender<PresenceCommand>,
     retry: Arc<AtomicBool>,
-    /// Bumped on every recompute, so a pending delayed clear can tell whether
-    /// the world moved on (a new track) and cancel itself.
     generation: AtomicU64,
+    tray_menu: Mutex<Option<Menu<tauri::Wry>>>,
 }
 
 impl AppState {
@@ -47,6 +46,7 @@ impl AppState {
         config_warning: Option<String>,
         presence_tx: UnboundedSender<PresenceCommand>,
         retry: Arc<AtomicBool>,
+        tray_menu: Menu<tauri::Wry>,
     ) -> Self {
         let discord = if !config.discord_enabled {
             DiscordState::Disabled
@@ -68,6 +68,7 @@ impl AppState {
             presence_tx,
             retry,
             generation: AtomicU64::new(0),
+            tray_menu: Mutex::new(Some(tray_menu)),
         }
     }
 
@@ -92,9 +93,13 @@ impl AppState {
         }
     }
 
+    /// SMTC fires on every position tick, far more than the UI needs. Update
+    /// state each time, but repaint only when something visible changed. The 3s
+    /// tick, not media events, is what talks to Discord.
     pub fn on_media(self: &Arc<Self>, event: MediaEvent) {
-        {
+        let changed = {
             let mut inner = self.inner.lock().unwrap();
+            let before = media_key(&inner);
             match event {
                 MediaEvent::Unavailable => {
                     inner.media = MediaState::NoAppleMusic;
@@ -113,8 +118,11 @@ impl AppState {
                     inner.track = None;
                 }
             }
+            media_key(&inner) != before
+        };
+        if changed {
+            self.push_state();
         }
-        self.recompute();
     }
 
     pub fn set_discord(self: &Arc<Self>, state: DiscordState) {
@@ -167,26 +175,24 @@ impl AppState {
         self.inner.lock().unwrap().config.minimize_to_tray
     }
 
-    pub fn start_minimized(&self) -> bool {
-        self.inner.lock().unwrap().config.start_minimized
-    }
-
-    /// Recompute the desired presence and push a snapshot to the UI. Cheap;
-    /// called on every event and settings change.
-    pub fn recompute(self: &Arc<Self>) {
+    /// Send the desired presence only when it changed. Runs on a fixed 3s tick
+    /// so rapid skips collapse into one update instead of one per skip.
+    pub fn sync_presence(self: &Arc<Self>) {
         let mut pending: Option<(u64, u64)> = None;
         {
             let mut inner = self.inner.lock().unwrap();
-            let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
             match desired_of(&inner) {
                 Some(activity) => {
                     if inner.last_activity.as_ref() != Some(&activity) {
+                        // A real change cancels any pending clear.
+                        self.generation.fetch_add(1, Ordering::SeqCst);
                         inner.last_activity = Some(activity.clone());
                         self.send(PresenceCommand::Set(activity));
                     }
                 }
                 None => {
                     if inner.last_activity.is_some() {
+                        let generation = self.generation.load(Ordering::SeqCst);
                         pending = Some((generation, inner.config.clear_delay_ms));
                     }
                 }
@@ -197,8 +203,8 @@ impl AppState {
             None => {}
             Some((generation, 0)) => self.finish_clear(generation),
             Some((generation, delay_ms)) => {
-                // Pause/track-change debounce: a new track arriving inside the
-                // window bumps the generation and cancels this clear.
+                // Pause/track-change debounce: a real change bumps the
+                // generation and cancels this clear.
                 let state = self.clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
@@ -206,22 +212,25 @@ impl AppState {
                 });
             }
         }
+    }
+
+    /// Apply config changes immediately: presence plus a fresh snapshot.
+    pub fn recompute(self: &Arc<Self>) {
+        self.sync_presence();
         self.push_state();
     }
 
     fn finish_clear(&self, generation: u64) {
-        {
+        let cleared = {
             let mut inner = self.inner.lock().unwrap();
-            if self.generation.load(Ordering::SeqCst) != generation {
-                return;
-            }
-            if desired_of(&inner).is_some() {
-                return;
-            }
-            inner.last_activity = None;
+            self.generation.load(Ordering::SeqCst) == generation
+                && desired_of(&inner).is_none()
+                && inner.last_activity.take().is_some()
+        };
+        if cleared {
+            self.send(PresenceCommand::Clear);
+            self.push_state();
         }
-        self.send(PresenceCommand::Clear);
-        self.push_state();
     }
 
     fn send(&self, command: PresenceCommand) {
@@ -239,16 +248,20 @@ impl AppState {
     }
 
     fn sync_tray(&self, snapshot: &Snapshot) {
-        let Some(tray) = self.app.tray_by_id("main") else {
-            return;
+        // Do not hold the menu lock while calling menu methods: those block
+        // until the main thread runs them, which can deadlock a tray click.
+        let (status, toggle) = {
+            let menu_lock = self.tray_menu.lock().unwrap();
+            let Some(menu) = menu_lock.as_ref() else {
+                return;
+            };
+            (menu.get("tray_status"), menu.get("tray_toggle"))
         };
-        let Some(menu) = tray.menu() else {
-            return;
-        };
-        if let Some(MenuItemKind::MenuItem(item)) = menu.get("tray_status") {
+
+        if let Some(MenuItemKind::MenuItem(item)) = status {
             let _ = item.set_text(format!("Discord: {}", snapshot.discord.label()));
         }
-        if let Some(MenuItemKind::Check(item)) = menu.get("tray_toggle") {
+        if let Some(MenuItemKind::Check(item)) = toggle {
             let _ = item.set_checked(snapshot.config.rich_presence_enabled);
         }
     }
@@ -256,6 +269,11 @@ impl AppState {
 
 /// What Discord should show right now. Pure, so the whole policy is testable
 /// without a running Discord.
+/// What the UI must repaint. Position ticks leave this unchanged on purpose.
+fn media_key(inner: &Inner) -> (MediaState, Option<String>) {
+    (inner.media, inner.track.as_ref().map(|t| t.id.clone()))
+}
+
 fn desired_of(inner: &Inner) -> Option<Activity> {
     let config = &inner.config;
     if !config.rich_presence_enabled || !config.discord_enabled || !config.auto_detect {

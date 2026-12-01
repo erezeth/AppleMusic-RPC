@@ -8,7 +8,7 @@ use serde::Serialize;
 /// upload a 512x512 icon as asset key `apple_music`.
 /// Left as a placeholder on purpose: an empty/invalid ID just shows
 /// "Not configured" instead of failing silently.
-pub const DISCORD_CLIENT_ID: &str = "PASTE_DISCORD_APP_ID";
+pub const DISCORD_CLIENT_ID: &str = "1577281476217675850";
 pub const APP_ASSET: &str = "apple_music";
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

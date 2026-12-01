@@ -1,8 +1,8 @@
 use super::{art_data_url, is_target_app, now_ms, track_id, MediaEvent, Track};
-use std::sync::mpsc::channel;
+use std::sync::{mpsc::channel, Arc, Mutex};
 use tokio::sync::mpsc::UnboundedSender;
 use windows::core::{Interface, HSTRING};
-use windows::Foundation::{EventRegistrationToken, TimeSpan, TypedEventHandler};
+use windows::Foundation::{TimeSpan, TypedEventHandler}; 
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
@@ -45,10 +45,11 @@ pub fn run(tx: UnboundedSender<MediaEvent>) {
         .ok();
 
     let mut sub: Option<Sub> = None;
-    resync(&manager, &mut sub, &tx);
+    let art_cache = ArtCache::default();
+    resync(&manager, &mut sub, &tx, &art_cache);
 
     while let Ok(Msg::Sessions) = msg_rx.recv() {
-        resync(&manager, &mut sub, &tx);
+        resync(&manager, &mut sub, &tx, &art_cache);
     }
 
     if let Some(token) = sessions_token {
@@ -64,7 +65,7 @@ fn request_manager() -> Option<Manager> {
 
 struct Sub {
     session: Session,
-    tokens: [EventRegistrationToken; 3],
+    tokens: [i64; 3],
 }
 
 impl Drop for Sub {
@@ -75,7 +76,12 @@ impl Drop for Sub {
     }
 }
 
-fn resync(manager: &Manager, sub: &mut Option<Sub>, tx: &UnboundedSender<MediaEvent>) {
+fn resync(
+    manager: &Manager,
+    sub: &mut Option<Sub>,
+    tx: &UnboundedSender<MediaEvent>,
+    art: &ArtCache,
+) {
     let target = find_target(manager);
     let same = match (sub.as_ref(), target.as_ref()) {
         (Some(current), Some(next)) => aumid(&current.session) == aumid(next),
@@ -86,11 +92,11 @@ fn resync(manager: &Manager, sub: &mut Option<Sub>, tx: &UnboundedSender<MediaEv
     if !same {
         *sub = None; // Drop unsubscribes.
         if let Some(session) = target {
-            *sub = subscribe(&session, tx);
+            *sub = subscribe(&session, tx, art);
         }
     }
 
-    let snapshot = sub.as_ref().and_then(|s| read_session(&s.session));
+    let snapshot = sub.as_ref().and_then(|s| read_session(&s.session, art));
     let _ = tx.send(MediaEvent::Snapshot(snapshot));
 }
 
@@ -106,29 +112,32 @@ fn find_target(manager: &Manager) -> Option<Session> {
     None
 }
 
-fn subscribe(session: &Session, tx: &UnboundedSender<MediaEvent>) -> Option<Sub> {
+fn subscribe(session: &Session, tx: &UnboundedSender<MediaEvent>, art: &ArtCache) -> Option<Sub> {
     // Each event needs its own delegate because the argument types differ.
     let props = TypedEventHandler::<Session, MediaPropertiesChangedEventArgs>::new({
         let tx = tx.clone();
         let session = session.clone();
+        let art = art.clone();
         move |_, _| {
-            let _ = tx.send(MediaEvent::Snapshot(read_session(&session)));
+            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art)));
             Ok(())
         }
     });
     let playback = TypedEventHandler::<Session, PlaybackInfoChangedEventArgs>::new({
         let tx = tx.clone();
         let session = session.clone();
+        let art = art.clone();
         move |_, _| {
-            let _ = tx.send(MediaEvent::Snapshot(read_session(&session)));
+            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art)));
             Ok(())
         }
     });
     let timeline = TypedEventHandler::<Session, TimelinePropertiesChangedEventArgs>::new({
         let tx = tx.clone();
         let session = session.clone();
+        let art = art.clone();
         move |_, _| {
-            let _ = tx.send(MediaEvent::Snapshot(read_session(&session)));
+            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art)));
             Ok(())
         }
     });
@@ -149,7 +158,15 @@ fn aumid(session: &Session) -> String {
         .unwrap_or_default()
 }
 
-fn read_session(session: &Session) -> Option<Track> {
+/// Thumbnail cache. SMTC fires on every position tick; re-reading and
+/// base64-encoding the artwork each time is what froze the UI. Only re-read
+/// when the track id changes.
+#[derive(Clone, Default)]
+struct ArtCache {
+    id: Arc<Mutex<(String, Option<String>)>>,
+}
+
+fn read_session(session: &Session, art: &ArtCache) -> Option<Track> {
     let app_id = aumid(session);
     if !is_target_app(&app_id) {
         return None;
@@ -167,19 +184,27 @@ fn read_session(session: &Session) -> Option<Track> {
     let artist = opt_text(props.Artist());
     let album = opt_text(props.AlbumTitle());
     let (position_ms, duration_ms) = timeline(session);
-    let art = props
-        .Thumbnail()
-        .ok()
-        .and_then(read_thumbnail)
-        .map(art_data_url);
+    let id = track_id(&app_id, &title, artist.as_deref(), album.as_deref());
+    let art_url = {
+        let mut cache = art.id.lock().unwrap();
+        if cache.0 != id {
+            cache.0 = id.clone();
+            cache.1 = props
+                .Thumbnail()
+                .ok()
+                .and_then(read_thumbnail)
+                .map(art_data_url);
+        }
+        cache.1.clone()
+    };
 
     Some(Track {
-        id: track_id(&app_id, &title, artist.as_deref(), album.as_deref()),
+        id,
         app_id,
         title,
         artist,
         album,
-        art,
+        art: art_url,
         duration_ms,
         position_ms,
         playing,
@@ -227,7 +252,3 @@ fn read_thumbnail(reference: IRandomAccessStreamReference) -> Option<Vec<u8>> {
     reader.ReadBytes(&mut bytes).ok()?;
     Some(bytes)
 }
-
-// `MediaState` is produced by the engine, not the watcher; keep the import list
-// honest without an unused-import warning.
-const _: Option<MediaState> = None;

@@ -1,5 +1,5 @@
 use super::{client_id_configured, Activity, DiscordState, PresenceCommand, APP_ASSET};
-use discord_rich_presence::activity::{Activity as RpcActivity, Assets, Timestamps};
+use discord_rich_presence::activity::{Activity as RpcActivity, ActivityType, Assets, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -117,6 +117,7 @@ fn connect() -> Result<DiscordIpcClient, String> {
 
 fn to_rpc(a: &Activity) -> RpcActivity<'_> {
     let mut rpc = RpcActivity::new()
+        .activity_type(ActivityType::Listening)
         .details(a.details.as_str())
         .state(a.state.as_str())
         .assets(

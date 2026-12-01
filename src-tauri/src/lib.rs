@@ -51,12 +51,17 @@ fn set_up(handle: &tauri::AppHandle) -> tauri::Result<()> {
     let (status_tx, mut status_rx) = tokio::sync::mpsc::unbounded_channel();
     let retry = Arc::new(AtomicBool::new(config.discord_auto_reconnect));
 
+
+    let tray_menu = tray::init(handle)?;
+
+
     let state = Arc::new(AppState::new(
         handle.clone(),
         config.clone(),
         config_warning,
         presence_tx,
         retry.clone(),
+        tray_menu,
     ));
     handle.manage(state.clone());
 
@@ -77,7 +82,18 @@ fn set_up(handle: &tauri::AppHandle) -> tauri::Result<()> {
         }
     });
 
-    tray::init(handle)?;
+    // Fixed 3s presence tick: rapid skips collapse into one update, and Discord
+    // never sees more than one SET_ACTIVITY every 3 seconds.
+    let tick_state = state.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(3));
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tick.tick().await;
+            tick_state.sync_presence();
+        }
+    });
+
 
     if config.start_minimized {
         if let Some(window) = handle.get_webview_window("main") {
@@ -85,6 +101,9 @@ fn set_up(handle: &tauri::AppHandle) -> tauri::Result<()> {
         }
     }
 
-    state.recompute();
+    // No emit here: during setup the event loop is not running yet, and an
+    // emit blocks until it does. The webview calls get_state on mount; the
+    // ticker sends the first presence. Emitting now would freeze startup.
+    state.sync_presence();
     Ok(())
 }

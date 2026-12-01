@@ -69,10 +69,9 @@ pub fn truncate_chars(s: &str, max: usize) -> String {
 /// SMTC hands us encoded image bytes; wrap them for the webview. The mime is
 /// sniffed from the magic bytes because SMTC does not report it.
 pub fn art_data_url(bytes: Vec<u8>) -> String {
+    // Only PNG is worth distinguishing; SMTC artwork is otherwise JPEG.
     let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
         "image/png"
-    } else if bytes.starts_with(&[0xFF, 0xD8]) {
-        "image/jpeg"
     } else {
         "image/jpeg"
     };
