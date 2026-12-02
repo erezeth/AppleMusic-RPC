@@ -2,7 +2,7 @@ use super::{art_data_url, is_target_app, now_ms, track_id, MediaEvent, Track};
 use std::sync::{mpsc::channel, Arc, Mutex};
 use tokio::sync::mpsc::UnboundedSender;
 use windows::core::{Interface, HSTRING};
-use windows::Foundation::{TimeSpan, TypedEventHandler}; 
+use windows::Foundation::{TimeSpan, TypedEventHandler};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
@@ -10,7 +10,7 @@ use windows::Media::Control::{
     MediaPropertiesChangedEventArgs, PlaybackInfoChangedEventArgs, SessionsChangedEventArgs,
     TimelinePropertiesChangedEventArgs,
 };
-use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference, IInputStream};
+use windows::Storage::Streams::{DataReader, IInputStream, IRandomAccessStreamReference};
 use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
 
 enum Msg {
@@ -35,13 +35,15 @@ pub fn run(tx: UnboundedSender<MediaEvent>) {
 
     let (msg_tx, msg_rx) = channel::<Msg>();
     let sessions_token = manager
-        .SessionsChanged(&TypedEventHandler::<Manager, SessionsChangedEventArgs>::new({
-            let msg_tx = msg_tx.clone();
-            move |_, _| {
-                let _ = msg_tx.send(Msg::Sessions);
-                Ok(())
-            }
-        }))
+        .SessionsChanged(
+            &TypedEventHandler::<Manager, SessionsChangedEventArgs>::new({
+                let msg_tx = msg_tx.clone();
+                move |_, _| {
+                    let _ = msg_tx.send(Msg::Sessions);
+                    Ok(())
+                }
+            }),
+        )
         .ok();
 
     let mut sub: Option<Sub> = None;
@@ -96,7 +98,9 @@ fn resync(
         }
     }
 
-    let snapshot = sub.as_ref().and_then(|s| read_session(&s.session, art));
+    let snapshot = sub
+        .as_ref()
+        .and_then(|s| read_session(&s.session, art, false));
     let _ = tx.send(MediaEvent::Snapshot(snapshot));
 }
 
@@ -119,7 +123,7 @@ fn subscribe(session: &Session, tx: &UnboundedSender<MediaEvent>, art: &ArtCache
         let session = session.clone();
         let art = art.clone();
         move |_, _| {
-            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art)));
+            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art, true)));
             Ok(())
         }
     });
@@ -128,7 +132,7 @@ fn subscribe(session: &Session, tx: &UnboundedSender<MediaEvent>, art: &ArtCache
         let session = session.clone();
         let art = art.clone();
         move |_, _| {
-            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art)));
+            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art, false)));
             Ok(())
         }
     });
@@ -137,7 +141,7 @@ fn subscribe(session: &Session, tx: &UnboundedSender<MediaEvent>, art: &ArtCache
         let session = session.clone();
         let art = art.clone();
         move |_, _| {
-            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art)));
+            let _ = tx.send(MediaEvent::Snapshot(read_session(&session, &art, false)));
             Ok(())
         }
     });
@@ -166,7 +170,21 @@ struct ArtCache {
     id: Arc<Mutex<(String, Option<String>)>>,
 }
 
-fn read_session(session: &Session, art: &ArtCache) -> Option<Track> {
+impl ArtCache {
+    /// Re-read when the track changes, when the caller knows media properties
+    /// changed, or when the last read came back empty. A plain track id is not
+    /// enough: Apple Music can publish the new title before the new thumbnail.
+    fn get(&self, id: &str, force: bool, load: impl FnOnce() -> Option<String>) -> Option<String> {
+        let mut cache = self.id.lock().unwrap();
+        if force || cache.0 != id || cache.1.is_none() {
+            cache.0 = id.to_string();
+            cache.1 = load();
+        }
+        cache.1.clone()
+    }
+}
+
+fn read_session(session: &Session, art: &ArtCache, force_art: bool) -> Option<Track> {
     let app_id = aumid(session);
     if !is_target_app(&app_id) {
         return None;
@@ -185,18 +203,13 @@ fn read_session(session: &Session, art: &ArtCache) -> Option<Track> {
     let album = opt_text(props.AlbumTitle());
     let (position_ms, duration_ms) = timeline(session);
     let id = track_id(&app_id, &title, artist.as_deref(), album.as_deref());
-    let art_url = {
-        let mut cache = art.id.lock().unwrap();
-        if cache.0 != id {
-            cache.0 = id.clone();
-            cache.1 = props
-                .Thumbnail()
-                .ok()
-                .and_then(read_thumbnail)
-                .map(art_data_url);
-        }
-        cache.1.clone()
-    };
+    let art_url = art.get(&id, force_art, || {
+        props
+            .Thumbnail()
+            .ok()
+            .and_then(read_thumbnail)
+            .map(art_data_url)
+    });
 
     Some(Track {
         id,
@@ -251,4 +264,48 @@ fn read_thumbnail(reference: IRandomAccessStreamReference) -> Option<Vec<u8>> {
     let mut bytes = vec![0u8; size as usize];
     reader.ReadBytes(&mut bytes).ok()?;
     Some(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ArtCache;
+
+    #[test]
+    fn art_cache_refreshes_when_forced() {
+        let cache = ArtCache::default();
+        let mut calls = 0;
+
+        assert_eq!(
+            cache.get("a", false, || {
+                calls += 1;
+                Some("one".into())
+            }),
+            Some("one".into())
+        );
+        assert_eq!(
+            cache.get("a", false, || {
+                calls += 1;
+                Some("two".into())
+            }),
+            Some("one".into())
+        );
+        assert_eq!(
+            cache.get("a", true, || {
+                calls += 1;
+                Some("two".into())
+            }),
+            Some("two".into())
+        );
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn art_cache_retries_missing_art() {
+        let cache = ArtCache::default();
+        assert_eq!(cache.get("b", false, || None), None);
+        assert_eq!(
+            cache.get("b", false, || Some("late".into())),
+            Some("late".into())
+        );
+    }
 }

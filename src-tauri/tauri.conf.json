@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Apple Music RPC",
+  "productName": "Kyo Presence",
   "version": "0.1.0",
-  "identifier": "com.applemusicrpc.app",
+  "identifier": "com.kyopresence.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,11 +13,11 @@
     "windows": [
       {
         "label": "main",
-        "title": "Apple Music RPC",
-        "width": 940,
-        "height": 680,
-        "minWidth": 760,
-        "minHeight": 560,
+        "title": "Kyo Presence",
+        "width": 420,
+        "height": 560,
+        "minWidth": 360,
+        "minHeight": 480,
         "theme": "Dark",
         "backgroundColor": "#090b0f"
       }

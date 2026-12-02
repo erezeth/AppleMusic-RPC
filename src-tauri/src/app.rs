@@ -132,8 +132,8 @@ impl AppState {
 
     pub fn update_config(self: &Arc<Self>, mut config: Config) -> Result<Snapshot, String> {
         config.validate();
-        let autostart_changed = self.inner.lock().unwrap().config.start_with_windows
-            != config.start_with_windows;
+        let autostart_changed =
+            self.inner.lock().unwrap().config.start_with_windows != config.start_with_windows;
 
         config
             .save(&config_dir())

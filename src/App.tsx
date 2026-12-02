@@ -27,7 +27,7 @@ export default function App() {
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-7">
       <header className="flex items-center justify-between gap-4 border-b border-edge pb-4">
         <div>
-          <h1 className="text-base font-semibold tracking-tight text-ink">Apple Music RPC</h1>
+          <h1 className="text-base font-semibold tracking-tight text-ink">Kyo Presence</h1>
           <p className="mt-0.5 text-xs text-muted">Discord listening activity</p>
         </div>
         <nav aria-label="Primary" className="flex items-center gap-1">

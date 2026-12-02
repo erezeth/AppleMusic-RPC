@@ -103,8 +103,12 @@ mod tests {
     fn only_apple_music_sessions_are_stolen() {
         assert!(is_target_app("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"));
         assert!(is_target_app("AppleInc.AppleMusicWin"));
-        assert!(!is_target_app("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
-        assert!(!is_target_app("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+        assert!(!is_target_app(
+            "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"
+        ));
+        assert!(!is_target_app(
+            "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"
+        ));
         assert!(!is_target_app(""));
     }
 

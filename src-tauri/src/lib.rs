@@ -12,6 +12,9 @@ use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_dashboard(app);
+        }))
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
@@ -41,7 +44,7 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running Apple Music RPC");
+        .expect("error while running Kyo Presence");
 }
 
 fn set_up(handle: &tauri::AppHandle) -> tauri::Result<()> {
@@ -51,9 +54,7 @@ fn set_up(handle: &tauri::AppHandle) -> tauri::Result<()> {
     let (status_tx, mut status_rx) = tokio::sync::mpsc::unbounded_channel();
     let retry = Arc::new(AtomicBool::new(config.discord_auto_reconnect));
 
-
     let tray_menu = tray::init(handle)?;
-
 
     let state = Arc::new(AppState::new(
         handle.clone(),
@@ -93,7 +94,6 @@ fn set_up(handle: &tauri::AppHandle) -> tauri::Result<()> {
             tick_state.sync_presence();
         }
     });
-
 
     if config.start_minimized {
         if let Some(window) = handle.get_webview_window("main") {

@@ -52,6 +52,12 @@ pub enum PresenceCommand {
     Clear,
 }
 
+/// Apple Music album names often carry em/en dashes. Discord reads cleaner
+/// with a plain hyphen.
+fn clean_metadata(value: &str) -> String {
+    value.replace(['—', '–'], "-")
+}
+
 /// `None` means "no presence right now" (paused and the user clears on pause).
 /// Discord caps details/state at 128 characters.
 pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activity> {
@@ -68,12 +74,12 @@ pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activi
     let mut parts: Vec<String> = Vec::new();
     if cfg.show_artist {
         if let Some(artist) = &track.artist {
-            parts.push(artist.clone());
+            parts.push(clean_metadata(artist));
         }
     }
     if cfg.show_album {
         if let Some(album) = &track.album {
-            parts.push(album.clone());
+            parts.push(clean_metadata(album));
         }
     }
     let state = if parts.is_empty() {
@@ -97,7 +103,10 @@ pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activi
         state,
         start_ms,
         end_ms,
-        large_text: truncate_chars(track.album.as_deref().unwrap_or("Apple Music"), 128),
+        large_text: truncate_chars(
+            &clean_metadata(track.album.as_deref().unwrap_or("Apple Music")),
+            128,
+        ),
     })
 }
 
@@ -162,8 +171,16 @@ mod tests {
     #[test]
     fn long_titles_are_truncated_to_discord_limit() {
         let mut t = track(true);
-        t.title = "🎵".repeat(300);
+        t.title = "dYZ…".repeat(300);
         let a = build_activity(&t, &Config::default(), 1_000_000).unwrap();
         assert_eq!(a.details.chars().count(), 128);
+    }
+
+    #[test]
+    fn metadata_dashes_are_normalized() {
+        let mut t = track(true);
+        t.album = Some("Album — Deluxe".into());
+        let a = build_activity(&t, &Config::default(), 1_000_000).unwrap();
+        assert_eq!(a.state, "Artist · Album - Deluxe");
     }
 }

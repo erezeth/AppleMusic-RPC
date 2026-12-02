@@ -93,7 +93,15 @@ impl Config {
 
 pub fn config_dir() -> PathBuf {
     match std::env::var_os("APPDATA") {
-        Some(appdata) => PathBuf::from(appdata).join("AppleMusicRPC"),
+        Some(appdata) => {
+            let appdata = PathBuf::from(appdata);
+            let dir = appdata.join("KyoPresence");
+            let old = appdata.join("AppleMusicRPC");
+            if !dir.exists() && old.exists() {
+                let _ = std::fs::rename(old, &dir);
+            }
+            dir
+        }
         None => PathBuf::from("."),
     }
 }

@@ -27,13 +27,13 @@ pub fn init(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip("Apple Music RPC");
+        .tooltip("Kyo Presence");
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }
     builder.on_menu_event(on_menu).build(app)?;
-    
-    Ok(menu) 
+
+    Ok(menu)
 }
 
 fn on_menu(app: &AppHandle, event: MenuEvent) {

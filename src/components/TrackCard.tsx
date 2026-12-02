@@ -17,6 +17,7 @@ export function TrackCard({ track, showArt }: TrackCardProps) {
       <div className="aspect-square h-40 w-40 shrink-0 overflow-hidden rounded-xl border border-edge bg-panel sm:h-44 sm:w-44">
         {showArt && track.art ? (
           <img
+            key={track.id}
             src={track.art}
             alt=""
             width={176}
