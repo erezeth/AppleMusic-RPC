@@ -55,7 +55,7 @@ npm run tauri dev
 
 ```powershell
 npm run tauri build
-# -> src-tauri/target/release/bundle/nsis/Kyo Presence_0.1.0_x64-setup.exe
+# -> src-tauri/target/release/bundle/nsis/KyoPresence-Installer.exe
 ```
 
 ## How it works
