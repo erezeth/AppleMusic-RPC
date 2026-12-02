@@ -1,4 +1,4 @@
-use super::{art_data_url, is_target_app, now_ms, track_id, MediaEvent, Track};
+use super::{art_data_url, clean_metadata, is_target_app, now_ms, track_id, MediaEvent, Track};
 use std::sync::{mpsc::channel, Arc, Mutex};
 use tokio::sync::mpsc::UnboundedSender;
 use windows::core::{Interface, HSTRING};
@@ -207,13 +207,13 @@ fn read_session(session: &Session, art: &ArtCache, force_art: bool) -> Option<Tr
     let playing = playback == PlaybackStatus::Playing;
 
     let props = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
-    let title = text(props.Title());
+    let title = clean_metadata(&text(props.Title()));
     if title.trim().is_empty() {
         return None;
     }
 
-    let artist = opt_text(props.Artist());
-    let album = opt_text(props.AlbumTitle());
+    let artist = opt_text(props.Artist()).map(|value| clean_metadata(&value));
+    let album = opt_text(props.AlbumTitle()).map(|value| clean_metadata(&value));
     let (position_ms, duration_ms) = timeline(session);
     let id = track_id(&app_id, &title, artist.as_deref(), album.as_deref());
     let art_url = art.get(&id, force_art, || {

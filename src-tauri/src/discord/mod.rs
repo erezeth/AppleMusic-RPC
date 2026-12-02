@@ -1,7 +1,7 @@
 pub mod ipc;
 
 use crate::config::Config;
-use crate::media::{truncate_chars, Track};
+use crate::media::{clean_metadata, truncate_chars, Track};
 use serde::Serialize;
 
 /// Your Discord application's ID. Create one at discord.com/developers, then
@@ -50,12 +50,6 @@ pub struct Activity {
 pub enum PresenceCommand {
     Set(Activity),
     Clear,
-}
-
-/// Apple Music album names often carry em/en dashes. Discord reads cleaner
-/// with a plain hyphen.
-fn clean_metadata(value: &str) -> String {
-    value.replace(['—', '–'], "-")
 }
 
 /// `None` means "no presence right now" (paused and the user clears on pause).

@@ -57,6 +57,12 @@ pub fn track_id(app_id: &str, title: &str, artist: Option<&str>, album: Option<&
     )
 }
 
+/// Apple Music metadata often carries em/en dashes. Normalize once so the
+/// dashboard and Discord show the same text.
+pub fn clean_metadata(value: &str) -> String {
+    value.replace(['—', '–'], "-")
+}
+
 /// Discord caps activity text at 128 characters. Cut on a char boundary.
 pub fn truncate_chars(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
@@ -124,6 +130,12 @@ mod tests {
     fn artwork_mime_is_sniffed() {
         assert!(art_data_url(vec![0x89, b'P', b'N', b'G', 1]).starts_with("data:image/png;base64,"));
         assert!(art_data_url(vec![0xFF, 0xD8, 0xFF, 1]).starts_with("data:image/jpeg;base64,"));
+    }
+
+    #[test]
+    fn metadata_dashes_are_normalized() {
+        assert_eq!(clean_metadata("Album — Deluxe"), "Album - Deluxe");
+        assert_eq!(clean_metadata("A – B"), "A - B");
     }
 
     #[test]
