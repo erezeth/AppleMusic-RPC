@@ -6,13 +6,10 @@
   <p>Apple Music playback as Discord Rich Presence for Windows.</p>
 
   <p>
-    <a href="https://github.com/erezeth/AppleMusic-RPC/actions/workflows/ci.yml"><img src="https://github.com/erezeth/AppleMusic-RPC/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 and 11" />
     <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2" />
     <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
     <img src="https://img.shields.io/badge/Rust-2021-000000?logo=rust&logoColor=white" alt="Rust 2021" />
-    <img src="https://img.shields.io/badge/status-alpha-orange" alt="Alpha" />
-    <img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome" />
   </p>
 
   <p>
