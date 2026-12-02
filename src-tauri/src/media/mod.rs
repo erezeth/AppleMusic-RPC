@@ -5,7 +5,7 @@ use serde::Serialize;
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Apple Music (the Store app). Its AUMID is
-/// `AppleInc.AppleMusicWin_nzyj5cx40ttqa!App` — the hash changes between
+/// `AppleInc.AppleMusicWin_nzyj5cx40ttqa!App` the hash changes between
 /// installs, so only the stable prefix is matched.
 pub const APPLE_MUSIC_AUMID_PREFIX: &str = "AppleInc.AppleMusicWin";
 

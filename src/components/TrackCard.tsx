@@ -2,7 +2,6 @@ import type { Track } from "../types";
 
 interface TrackCardProps {
   track: Track;
-  now: number;
   showArt: boolean;
 }
 
@@ -12,31 +11,51 @@ export function elapsedMs(track: Track, now: number): number {
   return track.duration_ms ? Math.min(elapsed, track.duration_ms) : elapsed;
 }
 
-export function TrackCard({ track, now, showArt }: TrackCardProps) {
+export function TrackCard({ track, showArt }: TrackCardProps) {
   return (
-    <div className="flex items-center gap-5">
-      <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10">
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
+      <div className="aspect-square h-40 w-40 shrink-0 overflow-hidden rounded-xl border border-edge bg-panel sm:h-44 sm:w-44">
         {showArt && track.art ? (
-          <img src={track.art} alt="" className="h-full w-full object-cover" />
+          <img
+            src={track.art}
+            alt=""
+            width={176}
+            height={176}
+            className="h-full w-full object-cover"
+          />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-2xl text-zinc-600">
-            ♪
+          <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+            <MusicNote className="h-8 w-8 text-white/15" />
           </div>
         )}
       </div>
-      <div className="min-w-0">
-        <p className="truncate text-xl font-semibold text-zinc-50" title={track.title}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-2xl font-semibold leading-tight tracking-tight text-ink" title={track.title}>
           {track.title}
         </p>
-        <p className="mt-1 truncate text-sm text-zinc-300">
+        <p className="mt-1.5 truncate text-sm text-ink/80" title={track.artist ?? undefined}>
           {track.artist ?? "Unknown artist"}
         </p>
-        <p className="truncate text-sm text-zinc-500">{track.album ?? "Unknown album"}</p>
-        <p className="mt-2 text-[11px] uppercase tracking-widest text-zinc-600">
-          {track.playing ? "Now playing" : "Paused"}
+        <p className="truncate text-sm text-muted" title={track.album ?? undefined}>
+          {track.album ?? "Unknown album"}
         </p>
       </div>
-      <span className="sr-only">{elapsedMs(track, now)}</span>
     </div>
+  );
+}
+
+export function MusicNote({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M9 18V6.5L19 4v11.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="6.5" cy="18" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="16.5" cy="15.5" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
   );
 }

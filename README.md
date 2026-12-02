@@ -1,6 +1,10 @@
+<img src="src-tauri/icons/icon.svg" width="96" height="96" alt="Apple Music RPC icon" />
+
 # Apple Music RPC
 
 Shows the Apple Music track currently playing in Windows as Discord Rich Presence. Rust + Tauri 2 backend, React dashboard, tray icon. Everything stays on your PC.
+
+> **Status: under active development.** The first public Windows build is coming soon in [Releases](https://github.com/erezeth/AppleMusic-RPC/releases). Until then, build from source below.
 
 ## Requirements
 

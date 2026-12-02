@@ -5,10 +5,19 @@ import type { Config, Snapshot } from "../types";
 
 export function useAppState() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    invoke<Snapshot>("get_state").then(setSnapshot).catch(console.error);
+    invoke<Snapshot>("get_state")
+      .then((state) => {
+        setSnapshot(state);
+        setError(null);
+      })
+      .catch((reason) => {
+        console.error(reason);
+        setError("Could not read the app state. Restart the app.");
+      });
     let unlisten: UnlistenFn | undefined;
     listen<Snapshot>("state", (event) => setSnapshot(event.payload)).then(
       (fn) => (unlisten = fn),
@@ -26,12 +35,19 @@ export function useAppState() {
   }, [playing, snapshot?.track?.id]);
 
   const updateConfig = useCallback(async (config: Config) => {
+    // Apply the switch immediately so quick clicks do not snap back while
+    // the backend round trip and its state event are still in flight.
+    // shortcut: last response wins if two saves overlap; queue saves if that ever misorders.
+    setSnapshot((current) => (current ? { ...current, config } : current));
     try {
       setSnapshot(await invoke<Snapshot>("set_config", { config }));
-    } catch (error) {
-      console.error(error);
+      setError(null);
+    } catch (reason) {
+      console.error(reason);
+      setError("Could not save that setting. Try again.");
+      invoke<Snapshot>("get_state").then(setSnapshot).catch(console.error);
     }
   }, []);
 
-  return { snapshot, now, updateConfig };
+  return { snapshot, now, error, updateConfig };
 }

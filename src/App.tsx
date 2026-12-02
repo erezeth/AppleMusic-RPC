@@ -6,8 +6,13 @@ import { Settings } from "./pages/Settings";
 
 type Page = "dashboard" | "settings";
 
+const pages: { id: Page; label: string }[] = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "settings", label: "Settings" },
+];
+
 export default function App() {
-  const { snapshot, now, updateConfig } = useAppState();
+  const { snapshot, now, error, updateConfig } = useAppState();
   const [page, setPage] = useState<Page>("dashboard");
 
   useEffect(() => {
@@ -19,45 +24,48 @@ export default function App() {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-7">
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-fuchsia-500 text-lg text-white shadow-lg shadow-indigo-500/20">
-            ♪
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-zinc-50">Apple Music RPC</h1>
-            <p className="text-xs text-zinc-500">Listening activity for Discord</p>
-          </div>
+    <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-7">
+      <header className="flex items-center justify-between gap-4 border-b border-edge pb-4">
+        <div>
+          <h1 className="text-base font-semibold tracking-tight text-ink">Apple Music RPC</h1>
+          <p className="mt-0.5 text-xs text-muted">Discord listening activity</p>
         </div>
-        <nav className="flex rounded-lg border border-white/10 bg-white/5 p-1 text-sm">
-          {(["dashboard", "settings"] as const).map((item) => (
+        <nav aria-label="Primary" className="flex items-center gap-1">
+          {pages.map((item) => (
             <button
-              key={item}
+              key={item.id}
               type="button"
-              onClick={() => setPage(item)}
-              className={`rounded-md px-3 py-1.5 capitalize transition-colors ${
-                page === item ? "bg-white/10 text-zinc-50" : "text-zinc-400 hover:text-zinc-200"
+              aria-current={page === item.id ? "page" : undefined}
+              onClick={() => setPage(item.id)}
+              className={`inline-flex h-11 items-center rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                page === item.id ? "bg-white/5 text-ink" : "text-muted hover:text-ink"
               }`}
             >
-              {item}
+              {item.label}
             </button>
           ))}
         </nav>
       </header>
 
-      {!snapshot ? (
-        <p className="py-20 text-center text-sm text-zinc-500">Loading…</p>
-      ) : page === "dashboard" ? (
-        <Dashboard
-          snapshot={snapshot}
-          now={now}
-          updateConfig={updateConfig}
-          onOpenSettings={() => setPage("settings")}
-        />
-      ) : (
-        <Settings snapshot={snapshot} updateConfig={updateConfig} />
-      )}
+      <main className="mt-7 flex-1">
+        {error && (
+          <p role="alert" className="mb-5 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            {error}
+          </p>
+        )}
+        {!snapshot ? (
+          <p className="py-20 text-center text-sm text-muted">Loading…</p>
+        ) : page === "dashboard" ? (
+          <Dashboard
+            snapshot={snapshot}
+            now={now}
+            updateConfig={updateConfig}
+            onOpenSettings={() => setPage("settings")}
+          />
+        ) : (
+          <Settings snapshot={snapshot} updateConfig={updateConfig} />
+        )}
+      </main>
     </div>
   );
 }

@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  --color-canvas: #090b0f;
+  --color-panel: #12161d;
+  --color-edge: #ffffff14;
+  --color-ink: #f4f4f5;
+  --color-muted: #a1a1aa;
+  --color-accent: #ff6178;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
 :root {
   color-scheme: dark;
 }
@@ -12,11 +22,15 @@ body,
 
 body {
   margin: 0;
-  background-color: #0a0c10;
-  color: #e4e4e7;
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  user-select: none;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 32%, transparent);
+  color: var(--color-ink);
 }
 
 ::-webkit-scrollbar {
@@ -26,4 +40,27 @@ body {
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 5px;
+}
+
+button,
+[role="button"],
+select,
+label[for] {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"],
+select:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

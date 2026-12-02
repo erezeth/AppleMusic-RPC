@@ -16,34 +16,45 @@ export function Dashboard({ snapshot, now, updateConfig, onOpenSettings }: Dashb
   const { config, track, media, discord } = snapshot;
 
   const discordTone =
-    discord === "connected" ? "ok" : discord === "connecting" ? "warn" : discord === "disabled" ? "off" : "warn";
-  const mediaTone =
-    media === "playing" ? "ok" : media === "paused" || media === "idle" ? "warn" : "off";
+    discord === "connected" ? "ok" : discord === "disabled" || discord === "not_configured" ? "off" : "warn";
+  const mediaTone = media === "playing" ? "ok" : media === "paused" || media === "idle" ? "warn" : "off";
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-7 pb-2">
       {snapshot.config_warning && (
         <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
           {snapshot.config_warning}
         </p>
       )}
 
-      <section className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold tracking-wide text-zinc-200">Status</h2>
-          <span className="text-xs text-zinc-500">Application running</span>
-        </div>
-        <div className="mt-2 divide-y divide-white/5">
-          <StatusRow label="Apple Music" value={mediaLabel(media, track !== null)} tone={mediaTone} />
-          <StatusRow label="Discord" value={discordLabel(discord)} tone={discordTone} />
-        </div>
+      <section
+        aria-label="Connection status"
+        className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-edge pb-5"
+      >
+        <StatusRow label="Apple Music" value={mediaLabel(media, track !== null)} tone={mediaTone} />
+        <span className="hidden h-3 w-px bg-edge sm:block" aria-hidden="true" />
+        <StatusRow label="Discord" value={discordLabel(discord)} tone={discordTone} />
       </section>
 
-      <section className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
-        <h2 className="mb-4 text-sm font-semibold tracking-wide text-zinc-200">Now playing</h2>
+      <section aria-labelledby="now-playing">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 id="now-playing" className="text-sm font-medium text-ink">
+            Now playing
+          </h2>
+          {track && (
+            <span className="flex items-center gap-1.5 text-xs text-muted">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${track.playing ? "bg-accent" : "bg-white/30"}`}
+                aria-hidden="true"
+              />
+              {track.playing ? "Playing" : "Paused"}
+            </span>
+          )}
+        </div>
+
         {track ? (
           <div className="space-y-5">
-            <TrackCard track={track} now={now} showArt={config.show_album_art} />
+            <TrackCard track={track} showArt={config.show_album_art} />
             {config.show_progress && (
               <ProgressBar
                 positionMs={elapsedMs(track, now)}
@@ -53,37 +64,37 @@ export function Dashboard({ snapshot, now, updateConfig, onOpenSettings }: Dashb
             )}
           </div>
         ) : (
-          <p className="py-8 text-center text-sm text-zinc-500">
-            Nothing playing. Start a track in Apple Music.
+          <p className="flex min-h-36 items-center justify-center rounded-xl border border-dashed border-edge px-6 text-center text-sm text-muted">
+            Start a track in Apple Music.
           </p>
         )}
       </section>
 
-      <section className="rounded-xl border border-white/5 bg-white/[0.02] px-5 py-3">
+      <section className="rounded-xl border border-edge bg-panel/60 px-5">
         <Toggle
           label="Rich Presence"
           hint={
             config.rich_presence_enabled
-              ? "Your listening activity is shown on Discord."
-              : "Discord is not showing your listening activity."
+              ? "Your listening activity is visible on Discord."
+              : "Nothing is being sent to Discord."
           }
           checked={config.rich_presence_enabled}
           onChange={(value) => updateConfig({ ...config, rich_presence_enabled: value })}
         />
       </section>
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onOpenSettings}
-          className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-200 hover:bg-white/10"
+          className="inline-flex h-11 items-center rounded-lg border border-edge px-4 text-sm font-medium text-ink transition-colors hover:border-white/20 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          Settings
+          Open settings
         </button>
         <button
           type="button"
           onClick={() => invoke("hide_to_tray")}
-          className="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-200 hover:bg-white/10"
+          className="inline-flex h-11 items-center px-2 text-sm text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Minimize to tray
         </button>

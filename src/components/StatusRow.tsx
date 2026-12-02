@@ -12,12 +12,10 @@ const dot = {
 
 export function StatusRow({ label, value, tone }: StatusRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 py-1.5">
-      <span className="text-sm text-zinc-400">{label}</span>
-      <span className="flex items-center gap-2 text-sm text-zinc-100">
-        <span className={`h-2 w-2 rounded-full ${dot[tone]}`} />
-        {value}
-      </span>
+    <div className="flex items-center gap-2 text-xs">
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot[tone]}`} aria-hidden="true" />
+      <span className="text-muted">{label}</span>
+      <span className="text-ink/90">{value}</span>
     </div>
   );
 }

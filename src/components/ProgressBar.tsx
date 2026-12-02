@@ -12,13 +12,22 @@ export function ProgressBar({ positionMs, durationMs, playing }: ProgressBarProp
 
   return (
     <div className="w-full">
-      <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+      <div
+        className="h-1 w-full overflow-hidden rounded-full bg-white/10"
+        role="progressbar"
+        aria-label="Playback progress"
+        aria-valuemin={0}
+        aria-valuemax={durationMs}
+        aria-valuenow={Math.min(positionMs, durationMs)}
+      >
         <div
-          className={`h-full rounded-full ${playing ? "bg-indigo-400" : "bg-zinc-500"}`}
+          className={`h-full rounded-full transition-[width] duration-500 ease-linear ${
+            playing ? "bg-accent" : "bg-white/30"
+          }`}
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[11px] text-zinc-500">
+      <div className="mt-2 flex justify-between text-[11px] tabular-nums text-muted">
         <span>{formatTime(positionMs)}</span>
         <span>{durationMs > 0 ? formatTime(durationMs) : "--:--"}</span>
       </div>
