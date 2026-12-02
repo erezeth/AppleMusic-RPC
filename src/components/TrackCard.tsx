@@ -37,9 +37,11 @@ export function TrackCard({ track, showArt }: TrackCardProps) {
         <p className="mt-1.5 truncate text-sm text-ink/80" title={track.artist ?? undefined}>
           {track.artist ?? "Unknown artist"}
         </p>
-        <p className="truncate text-sm text-muted" title={track.album ?? undefined}>
-          {track.album ?? "Unknown album"}
-        </p>
+        {track.album && (
+          <p className="truncate text-sm text-muted" title={track.album}>
+            {track.album}
+          </p>
+        )}
       </div>
     </div>
   );
