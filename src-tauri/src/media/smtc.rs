@@ -167,7 +167,14 @@ fn aumid(session: &Session) -> String {
 /// when the track id changes.
 #[derive(Clone, Default)]
 struct ArtCache {
-    id: Arc<Mutex<(String, Option<String>)>>,
+    state: Arc<Mutex<ArtState>>,
+}
+
+#[derive(Default)]
+struct ArtState {
+    id: String,
+    art: Option<String>,
+    retries: u8,
 }
 
 impl ArtCache {
@@ -175,12 +182,18 @@ impl ArtCache {
     /// changed, or when the last read came back empty. A plain track id is not
     /// enough: Apple Music can publish the new title before the new thumbnail.
     fn get(&self, id: &str, force: bool, load: impl FnOnce() -> Option<String>) -> Option<String> {
-        let mut cache = self.id.lock().unwrap();
-        if force || cache.0 != id || cache.1.is_none() {
-            cache.0 = id.to_string();
-            cache.1 = load();
+        let mut state = self.state.lock().unwrap();
+        if force || state.id != id {
+            state.id = id.to_string();
+            state.art = load();
+            // shortcut: two retries cover the late thumbnail; use a timed
+            // retry if Apple Music ever needs longer.
+            state.retries = if force { 2 } else { 0 };
+        } else if state.art.is_none() || state.retries > 0 {
+            state.retries = state.retries.saturating_sub(1);
+            state.art = load();
         }
-        cache.1.clone()
+        state.art.clone()
     }
 }
 
@@ -307,5 +320,26 @@ mod tests {
             cache.get("b", false, || Some("late".into())),
             Some("late".into())
         );
+    }
+
+    #[test]
+    fn art_cache_retries_after_forced_read() {
+        let cache = ArtCache::default();
+        let mut calls = 0;
+        assert_eq!(
+            cache.get("c", true, || {
+                calls += 1;
+                Some("old".into())
+            }),
+            Some("old".into())
+        );
+        assert_eq!(
+            cache.get("c", false, || {
+                calls += 1;
+                Some("new".into())
+            }),
+            Some("new".into())
+        );
+        assert_eq!(calls, 2);
     }
 }

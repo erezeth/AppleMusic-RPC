@@ -4,6 +4,8 @@ use crate::discord::{
 };
 use crate::media::{now_ms, MediaEvent, MediaState, Track};
 use serde::Serialize;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::menu::{Menu, MenuItemKind};
@@ -270,8 +272,17 @@ impl AppState {
 /// What Discord should show right now. Pure, so the whole policy is testable
 /// without a running Discord.
 /// What the UI must repaint. Position ticks leave this unchanged on purpose.
-fn media_key(inner: &Inner) -> (MediaState, Option<String>) {
-    (inner.media, inner.track.as_ref().map(|t| t.id.clone()))
+fn media_key(inner: &Inner) -> (MediaState, Option<String>, Option<u64>) {
+    let art = inner
+        .track
+        .as_ref()
+        .and_then(|t| t.art.as_deref())
+        .map(|art| {
+            let mut hasher = DefaultHasher::new();
+            art.hash(&mut hasher);
+            hasher.finish()
+        });
+    (inner.media, inner.track.as_ref().map(|t| t.id.clone()), art)
 }
 
 fn desired_of(inner: &Inner) -> Option<Activity> {
@@ -318,6 +329,14 @@ mod tests {
             discord: DiscordState::Connected,
             last_activity: None,
         }
+    }
+
+    #[test]
+    fn media_key_changes_when_art_changes() {
+        let mut state = inner(Config::default(), true);
+        let before = media_key(&state);
+        state.track.as_mut().unwrap().art = Some("data:image/jpeg;base64,new".into());
+        assert_ne!(media_key(&state), before);
     }
 
     #[test]
