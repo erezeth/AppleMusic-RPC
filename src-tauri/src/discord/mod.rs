@@ -45,6 +45,7 @@ pub struct Activity {
     pub state: String,
     pub start_ms: Option<u64>,
     pub end_ms: Option<u64>,
+    pub large_text: String,
 }
 
 pub enum PresenceCommand {
@@ -59,26 +60,24 @@ pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activi
         return None;
     }
 
-    let mut parts: Vec<String> = Vec::new();
-    if cfg.show_track_title {
-        parts.push(track.title.clone());
+    let details = if cfg.show_track_title {
+        truncate_chars(&track.title, 128)
+    } else {
+        String::new()
+    };
+
+    let mut meta: Vec<String> = Vec::new();
+    if cfg.show_album {
+        if let Some(album) = &track.album {
+            meta.push(clean_metadata(album));
+        }
     }
     if cfg.show_artist {
         if let Some(artist) = &track.artist {
-            parts.push(clean_metadata(artist));
+            meta.push(clean_metadata(artist));
         }
     }
-    if cfg.show_album {
-        if let Some(album) = &track.album {
-            parts.push(clean_metadata(album));
-        }
-    }
-    let details = if parts.is_empty() {
-        DISCORD_APP_NAME.to_string()
-    } else {
-        truncate_chars(&parts.join(" · "), 128)
-    };
-    let state = DISCORD_APP_NAME.to_string();
+    let state = truncate_chars(&meta.join(" - "), 128);
 
     // Discord animates the progress bar from these two timestamps, so no
     // per-second IPC traffic is needed.
@@ -95,6 +94,7 @@ pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activi
         state,
         start_ms,
         end_ms,
+        large_text: DISCORD_APP_NAME.to_string(),
     })
 }
 
@@ -120,8 +120,9 @@ mod tests {
     #[test]
     fn playing_with_progress_gets_timestamps() {
         let a = build_activity(&track(true), &Config::default(), 1_000_000).unwrap();
-        assert_eq!(a.details, "Song · Artist · Album");
-        assert_eq!(a.state, "Kyo Presence");
+        assert_eq!(a.details, "Song");
+        assert_eq!(a.state, "Album - Artist");
+        assert_eq!(a.large_text, "Kyo Presence");
         assert_eq!(a.start_ms, Some(955_000));
         assert_eq!(a.end_ms, Some(1_155_000));
     }
@@ -144,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn hidden_fields_fall_back_to_app_name() {
+    fn hidden_fields_leave_body_empty() {
         let cfg = Config {
             show_track_title: false,
             show_artist: false,
@@ -152,8 +153,9 @@ mod tests {
             ..Config::default()
         };
         let a = build_activity(&track(true), &cfg, 1_000_000).unwrap();
-        assert_eq!(a.details, "Kyo Presence");
-        assert_eq!(a.state, "Kyo Presence");
+        assert_eq!(a.details, "");
+        assert_eq!(a.state, "");
+        assert_eq!(a.large_text, "Kyo Presence");
     }
 
     #[test]
@@ -163,8 +165,8 @@ mod tests {
             ..Config::default()
         };
         let a = build_activity(&track(true), &cfg, 1_000_000).unwrap();
-        assert_eq!(a.details, "Artist · Album");
-        assert_eq!(a.state, "Kyo Presence");
+        assert_eq!(a.details, "");
+        assert_eq!(a.state, "Album - Artist");
     }
 
     #[test]
@@ -180,7 +182,7 @@ mod tests {
         let mut t = track(true);
         t.album = Some("Album — Deluxe".into());
         let a = build_activity(&t, &Config::default(), 1_000_000).unwrap();
-        assert_eq!(a.details, "Song · Artist · Album - Deluxe");
-        assert_eq!(a.state, "Kyo Presence");
+        assert_eq!(a.details, "Song");
+        assert_eq!(a.state, "Album - Deluxe - Artist");
     }
 }

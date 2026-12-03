@@ -28,6 +28,7 @@ struct Inner {
     media: MediaState,
     discord: DiscordState,
     last_activity: Option<Activity>,
+    last_pushed: Option<Track>,
 }
 
 /// Single owner of app state. Everything the UI shows is derived from here;
@@ -65,6 +66,7 @@ impl AppState {
                 media: MediaState::NoAppleMusic,
                 discord,
                 last_activity: None,
+                last_pushed: None,
             }),
             app,
             presence_tx,
@@ -102,13 +104,13 @@ impl AppState {
         let changed = {
             let mut inner = self.inner.lock().unwrap();
             let before = media_key(&inner);
-            let prev = inner.track.clone();
             match event {
                 MediaEvent::Unavailable => {
                     inner.media = MediaState::NoAppleMusic;
                     inner.track = None;
                 }
-                MediaEvent::Snapshot(Some(track)) => {
+                MediaEvent::Snapshot(Some(mut track)) => {
+                    keep_duration(inner.track.as_ref(), &mut track);
                     inner.media = if track.playing {
                         MediaState::Playing
                     } else {
@@ -121,9 +123,11 @@ impl AppState {
                     inner.track = None;
                 }
             }
+            // Compare against what the dashboard last showed, not the previous
+            // SMTC tick: one missed repaint (loop/seek) must not strand the UI.
             media_key(&inner) != before
                 || matches!(
-                    (prev.as_ref(), inner.track.as_ref()),
+                    (inner.last_pushed.as_ref(), inner.track.as_ref()),
                     (Some(prev), Some(next)) if position_jumped(prev, next)
                 )
         };
@@ -248,6 +252,10 @@ impl AppState {
 
     fn push_state(&self) {
         let snapshot = self.snapshot();
+        {
+            let mut inner = self.inner.lock().unwrap();
+            inner.last_pushed = inner.track.clone();
+        }
         if let Err(err) = self.app.emit("state", &snapshot) {
             log::warn!("could not emit state: {err}");
         }
@@ -277,7 +285,7 @@ impl AppState {
 /// What Discord should show right now. Pure, so the whole policy is testable
 /// without a running Discord.
 /// What the UI must repaint. Position ticks leave this unchanged on purpose.
-fn media_key(inner: &Inner) -> (MediaState, Option<String>, Option<u64>) {
+fn media_key(inner: &Inner) -> (MediaState, Option<String>, Option<u64>, Option<u64>) {
     let art = inner
         .track
         .as_ref()
@@ -287,7 +295,24 @@ fn media_key(inner: &Inner) -> (MediaState, Option<String>, Option<u64>) {
             art.hash(&mut hasher);
             hasher.finish()
         });
-    (inner.media, inner.track.as_ref().map(|t| t.id.clone()), art)
+    (
+        inner.media,
+        inner.track.as_ref().map(|t| t.id.clone()),
+        art,
+        inner.track.as_ref().and_then(|t| t.duration_ms),
+    )
+}
+
+// shortcut: duration is assumed stable per track id; recheck if Apple Music
+// ever changes it mid-track.
+fn keep_duration(prev: Option<&Track>, track: &mut Track) {
+    if track.duration_ms.is_none() {
+        if let Some(prev) = prev {
+            if prev.id == track.id {
+                track.duration_ms = prev.duration_ms;
+            }
+        }
+    }
 }
 
 /// Same track, but the position moved further than normal playback would
@@ -347,6 +372,7 @@ mod tests {
             },
             discord: DiscordState::Connected,
             last_activity: None,
+            last_pushed: None,
         }
     }
 
@@ -356,6 +382,45 @@ mod tests {
         let before = media_key(&state);
         state.track.as_mut().unwrap().art = Some("data:image/jpeg;base64,new".into());
         assert_ne!(media_key(&state), before);
+    }
+
+    #[test]
+    fn media_key_changes_when_duration_appears() {
+        let mut state = inner(Config::default(), true);
+        state.track.as_mut().unwrap().duration_ms = None;
+        let before = media_key(&state);
+        state.track.as_mut().unwrap().duration_ms = Some(200_000);
+        assert_ne!(media_key(&state), before);
+    }
+
+    #[test]
+    fn last_pushed_position_is_used_for_jump_detection() {
+        let mut state = inner(Config::default(), true);
+        let mut pushed = state.track.clone().unwrap();
+        pushed.position_ms = 199_000;
+        pushed.position_at = now_ms();
+        state.last_pushed = Some(pushed);
+        state.track.as_mut().unwrap().position_ms = 0;
+        state.track.as_mut().unwrap().position_at = now_ms();
+        assert!(matches!(
+            (state.last_pushed.as_ref(), state.track.as_ref()),
+            (Some(prev), Some(next)) if position_jumped(prev, next)
+        ));
+    }
+
+    #[test]
+    fn same_track_keeps_duration_when_timeline_drops() {
+        let prev = inner(Config::default(), true).track.unwrap();
+        let mut next = prev.clone();
+        next.duration_ms = None;
+        keep_duration(Some(&prev), &mut next);
+        assert_eq!(next.duration_ms, Some(200_000));
+
+        let mut other = prev.clone();
+        other.id = "other".into();
+        other.duration_ms = None;
+        keep_duration(Some(&prev), &mut other);
+        assert_eq!(other.duration_ms, None);
     }
 
     #[test]
@@ -434,6 +499,7 @@ mod tests {
             state: "Artist".into(),
             start_ms: None,
             end_ms: None,
+            large_text: "Kyo Presence".into(),
         });
         assert!(desired_of(&state).is_some());
 

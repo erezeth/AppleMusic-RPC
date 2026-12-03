@@ -25,8 +25,8 @@ Kyo Presence reads the current Apple Music track from the Windows media session 
 - Event-driven Windows SMTC detection. No polling.
 - Discord IPC with automatic reconnect and backoff.
 - Album artwork on the dashboard. Discord gets a static app icon, never your cover.
-- Progress bar driven by start/end timestamps, not per-second IPC. The dashboard follows seeks and loop resets.
-- The `Kyo Presence` state text and the large album image link to the [GitHub repository](https://github.com/erezeth/KyoPresence), plus a **View Repository** button.
+- Progress bar driven by start/end timestamps, not per-second IPC. The dashboard follows seeks and loop resets, and keeps the last total duration when Apple Music drops the timeline at the end of a track.
+- The large album image links to the [GitHub repository](https://github.com/erezeth/KyoPresence), plus a **View Repository** button. `Kyo Presence` is shown as the asset text below the track/album line.
 - Safe config writes with corrupt-file quarantine.
 - Single instance: launching the app again focuses the existing window.
 
@@ -67,7 +67,7 @@ npm run tauri build
 ## Known limits
 
 - **Album artwork in Discord is not sent.** Discord needs a publicly reachable URL for artwork. SMTC only hands over image bytes, and hosting them would mean uploading your listening data somewhere. The dashboard shows the artwork instead.
-- Discord shows **"Listening to <Discord application name>"** using activity type `Listening`. The payload sets `status_display_type: 0` (name), so the header follows the app name. Rename the Discord application to **Apple Music** in the Developer Portal for that header; this cannot be set from code. Restart Discord and Kyo Presence after renaming so the cached app name refreshes. The next line shows track/album info; the only line below it is the clickable `Kyo Presence` state. The progress bar stays animated from timestamps.
+- Discord shows **"Listening to <Discord application name>"** using activity type `Listening`. The payload sets `status_display_type: 0` (name), so the header follows the app name. Rename the Discord application to **Apple Music** in the Developer Portal for that header; this cannot be set from code. Restart Discord and Kyo Presence after renaming so the cached app name refreshes. The body shows the track title, then `Album - Artist`, then `Kyo Presence` as the asset text. The large image links to the repository. The progress bar stays animated from timestamps.
 - Presence mirrors the **Windows media session**. Apple Music occasionally reports no timeline for radio or streams. The progress bar is omitted rather than guessed.
 - Pausing keeps the last presence unless *Clear presence when music is paused* is on.
 

@@ -122,21 +122,24 @@ fn to_rpc(a: &Activity) -> RpcActivity<'_> {
         .activity_type(ActivityType::Listening)
         .details(a.details.as_str())
         .state(a.state.as_str())
-        .assets(Assets::new().large_image(APP_ASSET));
+        .assets(
+            Assets::new()
+                .large_image(APP_ASSET)
+                .large_text(a.large_text.as_str()),
+        );
     if let (Some(start), Some(end)) = (a.start_ms, a.end_ms) {
         rpc = rpc.timestamps(Timestamps::new().start(start as i64).end(end as i64));
     }
     rpc
 }
 
-/// `discord-rich-presence` 0.2.5 has no `state_url` or `assets.large_url`, so
-/// the extra fields are merged into the serialized activity before sending.
+/// `discord-rich-presence` 0.2.5 has no `assets.large_url`, so the extra field
+/// is merged into the serialized activity before sending.
 fn activity_json(a: &Activity) -> Value {
     let mut payload = serde_json::to_value(to_rpc(a)).unwrap_or_default();
     // Header "Listening to <name>": name is the Discord app name (Apple Music
     // in the Developer Portal). The library cannot send this field.
     payload["status_display_type"] = json!(0);
-    payload["state_url"] = json!(REPO_URL);
     if let Some(assets) = payload.get_mut("assets").and_then(Value::as_object_mut) {
         assets.insert("large_url".to_string(), json!(REPO_URL));
     }
@@ -182,17 +185,19 @@ mod tests {
     }
 
     #[test]
-    fn payload_links_state_and_large_image_and_adds_button() {
+    fn payload_links_large_image_and_adds_button() {
         let a = Activity {
-            details: "Song · Album".into(),
-            state: "Kyo Presence".into(),
+            details: "Song".into(),
+            state: "Album - Artist".into(),
             start_ms: None,
             end_ms: None,
+            large_text: "Kyo Presence".into(),
         };
         let p = activity_json(&a);
         assert_eq!(p["status_display_type"], 0);
-        assert_eq!(p["state"], "Kyo Presence");
-        assert_eq!(p["state_url"], REPO_URL);
+        assert_eq!(p["details"], "Song");
+        assert_eq!(p["state"], "Album - Artist");
+        assert_eq!(p["assets"]["large_text"], "Kyo Presence");
         assert_eq!(p["assets"]["large_url"], REPO_URL);
         assert_eq!(p["buttons"][0]["label"], "View Repository");
         assert_eq!(p["buttons"][0]["url"], REPO_URL);
