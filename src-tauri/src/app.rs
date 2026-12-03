@@ -102,6 +102,7 @@ impl AppState {
         let changed = {
             let mut inner = self.inner.lock().unwrap();
             let before = media_key(&inner);
+            let prev = inner.track.clone();
             match event {
                 MediaEvent::Unavailable => {
                     inner.media = MediaState::NoAppleMusic;
@@ -121,6 +122,10 @@ impl AppState {
                 }
             }
             media_key(&inner) != before
+                || matches!(
+                    (prev.as_ref(), inner.track.as_ref()),
+                    (Some(prev), Some(next)) if position_jumped(prev, next)
+                )
         };
         if changed {
             self.push_state();
@@ -285,6 +290,20 @@ fn media_key(inner: &Inner) -> (MediaState, Option<String>, Option<u64>) {
     (inner.media, inner.track.as_ref().map(|t| t.id.clone()), art)
 }
 
+/// Same track, but the position moved further than normal playback would
+/// explain: a seek or a loop reset. Repaint so the dashboard follows it.
+fn position_jumped(prev: &Track, next: &Track) -> bool {
+    if prev.id != next.id {
+        return false;
+    }
+    let expected = if prev.playing {
+        prev.position_ms + now_ms().saturating_sub(prev.position_at)
+    } else {
+        prev.position_ms
+    };
+    next.position_ms.abs_diff(expected) > 2_000
+}
+
 fn desired_of(inner: &Inner) -> Option<Activity> {
     let config = &inner.config;
     if !config.rich_presence_enabled || !config.discord_enabled || !config.auto_detect {
@@ -340,6 +359,39 @@ mod tests {
     }
 
     #[test]
+    fn loop_reset_is_a_position_jump() {
+        let mut prev = inner(Config::default(), true).track.unwrap();
+        prev.position_ms = 199_000;
+        prev.position_at = now_ms();
+        let mut next = prev.clone();
+        next.position_ms = 0;
+        next.position_at = now_ms();
+        assert!(position_jumped(&prev, &next));
+    }
+
+    #[test]
+    fn normal_position_tick_is_not_a_jump() {
+        let mut prev = inner(Config::default(), true).track.unwrap();
+        prev.position_ms = 100_000;
+        prev.position_at = now_ms();
+        let mut next = prev.clone();
+        next.position_ms = 101_000;
+        next.position_at = now_ms();
+        assert!(!position_jumped(&prev, &next));
+    }
+
+    #[test]
+    fn paused_seek_is_a_position_jump() {
+        let mut prev = inner(Config::default(), false).track.unwrap();
+        prev.position_ms = 100_000;
+        prev.position_at = now_ms();
+        let mut next = prev.clone();
+        next.position_ms = 0;
+        next.position_at = now_ms();
+        assert!(position_jumped(&prev, &next));
+    }
+
+    #[test]
     fn disabled_presence_shows_nothing() {
         let cfg = Config {
             rich_presence_enabled: false,
@@ -382,7 +434,6 @@ mod tests {
             state: "Artist".into(),
             start_ms: None,
             end_ms: None,
-            large_text: "Album".into(),
         });
         assert!(desired_of(&state).is_some());
 

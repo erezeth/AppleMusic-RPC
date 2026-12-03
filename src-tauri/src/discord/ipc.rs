@@ -1,6 +1,7 @@
 use super::{client_id_configured, Activity, DiscordState, PresenceCommand, APP_ASSET};
 use discord_rich_presence::activity::{Activity as RpcActivity, ActivityType, Assets, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
+use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,6 +9,7 @@ use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 const CLIENT_ID: &str = super::DISCORD_CLIENT_ID;
+const REPO_URL: &str = "https://github.com/erezeth/KyoPresence";
 
 /// Owns the Discord named-pipe connection on its own thread: the crate is
 /// blocking, and a dedicated thread makes "reconnect" a plain loop.
@@ -76,7 +78,7 @@ fn run(
         if desired != sent {
             let c = client.as_mut().expect("client checked above");
             let result = match &desired {
-                Some(activity) => c.set_activity(to_rpc(activity)),
+                Some(activity) => send_activity(c, activity),
                 None => c.clear_activity(),
             };
             match result {
@@ -120,15 +122,43 @@ fn to_rpc(a: &Activity) -> RpcActivity<'_> {
         .activity_type(ActivityType::Listening)
         .details(a.details.as_str())
         .state(a.state.as_str())
-        .assets(
-            Assets::new()
-                .large_image(APP_ASSET)
-                .large_text(a.large_text.as_str()),
-        );
+        .assets(Assets::new().large_image(APP_ASSET));
     if let (Some(start), Some(end)) = (a.start_ms, a.end_ms) {
         rpc = rpc.timestamps(Timestamps::new().start(start as i64).end(end as i64));
     }
     rpc
+}
+
+/// `discord-rich-presence` 0.2.5 has no `state_url` or `assets.large_url`, so
+/// the extra fields are merged into the serialized activity before sending.
+fn activity_json(a: &Activity) -> Value {
+    let mut payload = serde_json::to_value(to_rpc(a)).unwrap_or_default();
+    // Header "Listening to <name>": name is the Discord app name (Apple Music
+    // in the Developer Portal). The library cannot send this field.
+    payload["status_display_type"] = json!(0);
+    payload["state_url"] = json!(REPO_URL);
+    if let Some(assets) = payload.get_mut("assets").and_then(Value::as_object_mut) {
+        assets.insert("large_url".to_string(), json!(REPO_URL));
+    }
+    payload["buttons"] = json!([{ "label": "View Repository", "url": REPO_URL }]);
+    payload
+}
+
+fn send_activity(
+    client: &mut DiscordIpcClient,
+    activity: &Activity,
+) -> Result<(), Box<dyn std::error::Error>> {
+    client.send(
+        json!({
+            "cmd": "SET_ACTIVITY",
+            "args": {
+                "pid": std::process::id(),
+                "activity": activity_json(activity),
+            },
+            "nonce": std::process::id().to_string(),
+        }),
+        1,
+    )
 }
 
 /// 5s, 10s, 20s, then 30s forever. Discord's IPC is local; fast early retries
@@ -139,7 +169,7 @@ pub fn retry_delay(attempt: u32) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::retry_delay;
+    use super::{activity_json, retry_delay, Activity, REPO_URL};
     use std::time::Duration;
 
     #[test]
@@ -149,5 +179,22 @@ mod tests {
         assert_eq!(retry_delay(2), Duration::from_secs(20));
         assert_eq!(retry_delay(3), Duration::from_secs(30));
         assert_eq!(retry_delay(50), Duration::from_secs(30));
+    }
+
+    #[test]
+    fn payload_links_state_and_large_image_and_adds_button() {
+        let a = Activity {
+            details: "Song · Album".into(),
+            state: "Kyo Presence".into(),
+            start_ms: None,
+            end_ms: None,
+        };
+        let p = activity_json(&a);
+        assert_eq!(p["status_display_type"], 0);
+        assert_eq!(p["state"], "Kyo Presence");
+        assert_eq!(p["state_url"], REPO_URL);
+        assert_eq!(p["assets"]["large_url"], REPO_URL);
+        assert_eq!(p["buttons"][0]["label"], "View Repository");
+        assert_eq!(p["buttons"][0]["url"], REPO_URL);
     }
 }
