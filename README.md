@@ -3,7 +3,7 @@
 
   <h1>Kyo Presence</h1>
 
-  <p>Apple Music playback as Discord Rich Presence for Windows.</p>
+  <p>Apple Music playback as Discord Rich Presence for Windows. Tray app, no polling, synced progress bar, all data local. Rust + Tauri 2 + React.</p>
 
   <p>
     <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 and 11" />
