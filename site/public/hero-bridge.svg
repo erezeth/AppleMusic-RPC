@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 460" width="640" height="460" role="img" aria-labelledby="hero-bridge-title hero-bridge-desc">
+  <title id="hero-bridge-title">Kyo Presence Local Signal Bridge</title>
+  <desc id="hero-bridge-desc">Diagram showing Apple Music Windows SMTC session events passing through Kyo Presence in memory to Discord Rich Presence over a local named pipe, with zero cloud traffic.</desc>
+
+  <defs>
+    <linearGradient id="stageBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#11151d" />
+      <stop offset="100%" stop-color="#0b0e14" />
+    </linearGradient>
+    <linearGradient id="sleeveGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6178" />
+      <stop offset="55%" stop-color="#9f1239" />
+      <stop offset="100%" stop-color="#1f1629" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer hardware frame -->
+  <rect x="4" y="4" width="632" height="452" rx="20" fill="url(#stageBg)" stroke="#272d3a" stroke-width="2" />
+
+  <!-- Top telemetry header bar -->
+  <rect x="24" y="22" width="592" height="38" rx="10" fill="#090b0f" stroke="#1e2430" stroke-width="1" />
+  <circle cx="44" cy="41" r="5" fill="#ff6178" />
+  <text x="58" y="45" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">LOCAL IPC PIPELINE · ZERO NETWORK I/O</text>
+  <text x="598" y="45" text-anchor="end" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="11">Win10 1809+ / Win11</text>
+
+  <!-- Node 1: Apple Music SMTC Source -->
+  <rect x="24" y="80" width="256" height="156" rx="14" fill="#151a24" stroke="#2a3140" stroke-width="1.5" />
+  <text x="42" y="106" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="11">01 · WINDOWS SMTC EVENT</text>
+
+  <!-- Mini Album Sleeve (stays local) -->
+  <rect x="42" y="122" width="64" height="64" rx="10" fill="url(#sleeveGrad)" />
+  <path d="M54 162 L64 162 L71 140 L81 170 L89 149 L97 162" fill="none" stroke="#f4f4f5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+
+  <text x="120" y="142" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Midnight Transit</text>
+  <text x="120" y="161" fill="#c8ccd6" font-family="system-ui, -apple-system, sans-serif" font-size="12">Kyo Studio Ensemble</text>
+  <text x="120" y="179" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="11">AppleInc.AppleMusicWin</text>
+
+  <rect x="42" y="200" width="220" height="22" rx="6" fill="#090b0f" />
+  <text x="52" y="215" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Cover bytes stay in local RAM</text>
+
+  <!-- Signal Waveform Connector (SMTC -> Kyo Engine -> Discord) -->
+  <path d="M280 158 L302 158 L314 128 L328 188 L340 144 L350 158 L360 158" fill="none" stroke="#ff6178" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="364" cy="158" r="5" fill="#f4f4f5" />
+
+  <!-- Node 2: Discord Rich Presence Output Card -->
+  <rect x="372" y="80" width="244" height="224" rx="14" fill="#111214" stroke="#2e333d" stroke-width="1.5" />
+  <text x="390" y="106" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700">Listening to Apple Music</text>
+
+  <!-- Static Kyo Asset Icon inside Discord -->
+  <rect x="390" y="120" width="60" height="60" rx="12" fill="#090b0f" stroke="#272d3a" stroke-width="1.5" />
+  <path d="M400 154 L408 154 L414 137 L423 162 L430 145 L437 154" fill="none" stroke="#ff6178" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="443" cy="154" r="4" fill="#f4f4f5" />
+
+  <text x="462" y="137" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">Midnight Transit</text>
+  <text x="462" y="155" fill="#c8ccd6" font-family="system-ui, -apple-system, sans-serif" font-size="12">Signal Tape - Kyo Studio</text>
+  <text x="462" y="172" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Kyo Presence</text>
+
+  <!-- Timestamp-driven progress bar -->
+  <rect x="390" y="198" width="208" height="5" rx="2.5" fill="#2b2d31" />
+  <rect x="390" y="198" width="118" height="5" rx="2.5" fill="#ff6178" />
+  <text x="390" y="219" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="10">01:48</text>
+  <text x="598" y="219" text-anchor="end" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="10">03:12</text>
+
+  <!-- Discord RPC Button -->
+  <rect x="390" y="234" width="208" height="32" rx="7" fill="#2b2d31" stroke="#3f4248" stroke-width="1" />
+  <text x="494" y="254" text-anchor="middle" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">View Repository</text>
+  <text x="390" y="288" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="10">\\.\pipe\discord-ipc-0</text>
+
+  <!-- Bottom Engine Strip: Kyo Rust Core -->
+  <rect x="24" y="256" width="330" height="48" rx="12" fill="#090b0f" stroke="#242b38" stroke-width="1.5" />
+  <text x="42" y="276" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">Tauri 2 + Rust Core State Machine</text>
+  <text x="42" y="293" fill="#9ca3b0" font-family="ui-monospace, monospace" font-size="11">3s skip coalescing · backoff 5s..30s</text>
+
+  <!-- Bottom Metrics / Architecture Guarantees (Factual code constants, zero fake user counts) -->
+  <rect x="24" y="324" width="186" height="108" rx="12" fill="#0d1118" stroke="#1f2532" stroke-width="1" />
+  <text x="40" y="350" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">SMTC Polling Rate</text>
+  <text x="40" y="384" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="800">0 Hz</text>
+  <text x="40" y="410" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Pure OS event subscription</text>
+
+  <rect x="227" y="324" width="186" height="108" rx="12" fill="#0d1118" stroke="#1f2532" stroke-width="1" />
+  <text x="243" y="350" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Per-Second IPC Spam</text>
+  <text x="243" y="384" fill="#f4f4f5" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="800">0 msg/s</text>
+  <text x="243" y="410" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Start/end timestamp bar</text>
+
+  <rect x="430" y="324" width="186" height="108" rx="12" fill="#0d1118" stroke="#1f2532" stroke-width="1" />
+  <text x="446" y="350" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Outbound HTTP Requests</text>
+  <text x="446" y="384" fill="#ff6178" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="800">0 bytes</text>
+  <text x="446" y="410" fill="#9ca3b0" font-family="system-ui, -apple-system, sans-serif" font-size="11">Local named pipe only</text>
+</svg>

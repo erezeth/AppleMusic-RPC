@@ -1,0 +1,207 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #090b0f;
+  --bg-band: #0e1219;
+  --bg-panel: #121721;
+  --bg-elevated: #181e2b;
+  --ink-primary: #f4f4f5;
+  --ink-secondary: #cacdd6;
+  --ink-muted: #9da4b3;
+  --accent: #ff6178;
+  --accent-hover: #ff798d;
+  --accent-ink: #090b0f;
+  --accent-soft: rgba(255, 97, 120, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --nav-glass: rgba(9, 11, 15, 0.84);
+  --stage-shadow: 0 26px 64px -20px rgba(0, 0, 0, 0.72);
+  --status-ok: #34d399;
+  --status-warn: #fbbf24;
+  --status-err: #f87171;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f6f4ef;
+  --bg-band: #ece8df;
+  --bg-panel: #ffffff;
+  --bg-elevated: #f1ede4;
+  --ink-primary: #111318;
+  --ink-secondary: #2d323c;
+  --ink-muted: #4b5260;
+  --accent: #be123c;
+  --accent-hover: #9f1239;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(190, 18, 60, 0.1);
+  --border-subtle: rgba(17, 19, 24, 0.13);
+  --border-strong: rgba(17, 19, 24, 0.26);
+  --nav-glass: rgba(246, 244, 239, 0.88);
+  --stage-shadow: 0 24px 56px -22px rgba(17, 19, 24, 0.18);
+  --status-ok: #047857;
+  --status-warn: #b45309;
+  --status-err: #b91c1c;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  code,
+  pre,
+  .font-mono-tech {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  [role="button"],
+  [role="tab"],
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+.display-hero {
+  font-size: clamp(2.35rem, 5vw, 4.35rem);
+  line-height: 1.03;
+  font-weight: 800;
+}
+
+.heading-section {
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+/* MOTION 2: one-shot scroll reveal */
+.reveal-block {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-block.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Custom range input styling for simulator timeline: 44px touch box, 6px visual track */
+.kyo-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 44px;
+  background: transparent;
+}
+
+.kyo-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.kyo-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #ff6178;
+  border: 2px solid #090b0f;
+  transition: transform 140ms ease;
+}
+
+.kyo-range:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.kyo-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.kyo-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ff6178;
+  border: 2px solid #090b0f;
+}
+
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal-block {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

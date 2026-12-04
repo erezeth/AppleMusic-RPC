@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Kyo Presence">
+  <title>Kyo Presence</title>
+  <rect width="512" height="512" rx="112" fill="#090b0f"/>
+  <path d="M82 297 L148 297 L196 159 L263 353 L314 224 L371 297"
+        fill="none" stroke="#ff6178" stroke-width="50"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="412" cy="297" r="38" fill="#f4f4f5"/>
+</svg>
