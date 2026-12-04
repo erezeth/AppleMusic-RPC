@@ -124,7 +124,7 @@ fn to_rpc(a: &Activity) -> RpcActivity<'_> {
         .state(a.state.as_str())
         .assets(
             Assets::new()
-                .large_image(APP_ASSET)
+                .large_image(a.art_url.as_deref().unwrap_or(APP_ASSET))
                 .large_text(a.large_text.as_str()),
         );
     if let (Some(start), Some(end)) = (a.start_ms, a.end_ms) {
@@ -172,7 +172,7 @@ pub fn retry_delay(attempt: u32) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{activity_json, retry_delay, Activity, REPO_URL};
+    use super::{activity_json, retry_delay, Activity, APP_ASSET, REPO_URL};
     use std::time::Duration;
 
     #[test]
@@ -192,14 +192,30 @@ mod tests {
             start_ms: None,
             end_ms: None,
             large_text: "Kyo Presence".into(),
+            art_url: None,
         };
         let p = activity_json(&a);
         assert_eq!(p["status_display_type"], 0);
         assert_eq!(p["details"], "Song");
         assert_eq!(p["state"], "Album - Artist");
         assert_eq!(p["assets"]["large_text"], "Kyo Presence");
+        assert_eq!(p["assets"]["large_image"], APP_ASSET);
         assert_eq!(p["assets"]["large_url"], REPO_URL);
         assert_eq!(p["buttons"][0]["label"], "View Repository");
         assert_eq!(p["buttons"][0]["url"], REPO_URL);
+    }
+
+    #[test]
+    fn artwork_url_replaces_the_static_icon() {
+        let a = Activity {
+            details: "Song".into(),
+            state: "Album - Artist".into(),
+            start_ms: None,
+            end_ms: None,
+            large_text: "Kyo Presence".into(),
+            art_url: Some("https://x/600x600bb.jpg".into()),
+        };
+        let p = activity_json(&a);
+        assert_eq!(p["assets"]["large_image"], "https://x/600x600bb.jpg");
     }
 }

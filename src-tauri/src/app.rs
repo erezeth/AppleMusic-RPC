@@ -1,3 +1,4 @@
+use crate::artwork::ArtworkResolver;
 use crate::config::{config_dir, Config};
 use crate::discord::{
     build_activity, client_id_configured, Activity, DiscordState, PresenceCommand,
@@ -29,6 +30,7 @@ struct Inner {
     discord: DiscordState,
     last_activity: Option<Activity>,
     last_pushed: Option<Track>,
+    art_url: Option<String>,
 }
 
 /// Single owner of app state. Everything the UI shows is derived from here;
@@ -40,6 +42,7 @@ pub struct AppState {
     retry: Arc<AtomicBool>,
     generation: AtomicU64,
     tray_menu: Mutex<Option<Menu<tauri::Wry>>>,
+    artwork: Arc<ArtworkResolver>,
 }
 
 impl AppState {
@@ -67,12 +70,14 @@ impl AppState {
                 discord,
                 last_activity: None,
                 last_pushed: None,
+                art_url: None,
             }),
             app,
             presence_tx,
             retry,
             generation: AtomicU64::new(0),
             tray_menu: Mutex::new(Some(tray_menu)),
+            artwork: Arc::new(ArtworkResolver::default()),
         }
     }
 
@@ -192,6 +197,11 @@ impl AppState {
         let mut pending: Option<(u64, u64)> = None;
         {
             let mut inner = self.inner.lock().unwrap();
+            let art_url = match (&inner.track, inner.config.show_album_art) {
+                (Some(track), true) => self.artwork.lookup(track),
+                _ => None,
+            };
+            inner.art_url = art_url;
             match desired_of(&inner) {
                 Some(activity) => {
                     if inner.last_activity.as_ref() != Some(&activity) {
@@ -342,7 +352,7 @@ fn desired_of(inner: &Inner) -> Option<Activity> {
             inner.last_activity.clone()
         };
     };
-    build_activity(track, config, now_ms())
+    build_activity(track, config, now_ms(), inner.art_url.clone())
 }
 
 #[cfg(test)]
@@ -373,6 +383,7 @@ mod tests {
             discord: DiscordState::Connected,
             last_activity: None,
             last_pushed: None,
+            art_url: None,
         }
     }
 
@@ -500,6 +511,7 @@ mod tests {
             start_ms: None,
             end_ms: None,
             large_text: "Kyo Presence".into(),
+            art_url: None,
         });
         assert!(desired_of(&state).is_some());
 

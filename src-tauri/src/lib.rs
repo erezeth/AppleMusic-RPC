@@ -1,4 +1,5 @@
 mod app;
+mod artwork;
 mod commands;
 mod config;
 mod discord;

@@ -46,6 +46,7 @@ pub struct Activity {
     pub start_ms: Option<u64>,
     pub end_ms: Option<u64>,
     pub large_text: String,
+    pub art_url: Option<String>,
 }
 
 pub enum PresenceCommand {
@@ -55,7 +56,12 @@ pub enum PresenceCommand {
 
 /// `None` means "no presence right now" (paused and the user clears on pause).
 /// Discord caps details/state at 128 characters.
-pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activity> {
+pub fn build_activity(
+    track: &Track,
+    cfg: &Config,
+    now_ms: u64,
+    art_url: Option<String>,
+) -> Option<Activity> {
     if !track.playing && cfg.clear_on_pause {
         return None;
     }
@@ -95,6 +101,7 @@ pub fn build_activity(track: &Track, cfg: &Config, now_ms: u64) -> Option<Activi
         start_ms,
         end_ms,
         large_text: DISCORD_APP_NAME.to_string(),
+        art_url,
     })
 }
 
@@ -119,7 +126,7 @@ mod tests {
 
     #[test]
     fn playing_with_progress_gets_timestamps() {
-        let a = build_activity(&track(true), &Config::default(), 1_000_000).unwrap();
+        let a = build_activity(&track(true), &Config::default(), 1_000_000, None).unwrap();
         assert_eq!(a.details, "Song");
         assert_eq!(a.state, "Album - Artist");
         assert_eq!(a.large_text, "Kyo Presence");
@@ -130,7 +137,7 @@ mod tests {
     #[test]
     fn paused_without_clear_on_pause_drops_timestamps() {
         let cfg = Config::default();
-        let a = build_activity(&track(false), &cfg, 1_000_000).unwrap();
+        let a = build_activity(&track(false), &cfg, 1_000_000, None).unwrap();
         assert!(a.start_ms.is_none());
         assert!(a.end_ms.is_none());
     }
@@ -141,7 +148,7 @@ mod tests {
             clear_on_pause: true,
             ..Config::default()
         };
-        assert!(build_activity(&track(false), &cfg, 1_000_000).is_none());
+        assert!(build_activity(&track(false), &cfg, 1_000_000, None).is_none());
     }
 
     #[test]
@@ -152,7 +159,7 @@ mod tests {
             show_album: false,
             ..Config::default()
         };
-        let a = build_activity(&track(true), &cfg, 1_000_000).unwrap();
+        let a = build_activity(&track(true), &cfg, 1_000_000, None).unwrap();
         assert_eq!(a.details, "");
         assert_eq!(a.state, "");
         assert_eq!(a.large_text, "Kyo Presence");
@@ -164,7 +171,7 @@ mod tests {
             show_track_title: false,
             ..Config::default()
         };
-        let a = build_activity(&track(true), &cfg, 1_000_000).unwrap();
+        let a = build_activity(&track(true), &cfg, 1_000_000, None).unwrap();
         assert_eq!(a.details, "");
         assert_eq!(a.state, "Album - Artist");
     }
@@ -173,7 +180,7 @@ mod tests {
     fn long_titles_are_truncated_to_discord_limit() {
         let mut t = track(true);
         t.title = "dYZ…".repeat(300);
-        let a = build_activity(&t, &Config::default(), 1_000_000).unwrap();
+        let a = build_activity(&t, &Config::default(), 1_000_000, None).unwrap();
         assert_eq!(a.details.chars().count(), 128);
     }
 
@@ -181,7 +188,7 @@ mod tests {
     fn metadata_dashes_are_normalized() {
         let mut t = track(true);
         t.album = Some("Album — Deluxe".into());
-        let a = build_activity(&t, &Config::default(), 1_000_000).unwrap();
+        let a = build_activity(&t, &Config::default(), 1_000_000, None).unwrap();
         assert_eq!(a.details, "Song");
         assert_eq!(a.state, "Album - Deluxe - Artist");
     }
