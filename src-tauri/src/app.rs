@@ -513,7 +513,6 @@ mod tests {
             state: "Artist".into(),
             start_ms: None,
             end_ms: None,
-            large_text: "Kyo Presence".into(),
             art_url: None,
         });
         assert!(desired_of(&state).is_some());

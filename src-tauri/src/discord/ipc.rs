@@ -1,4 +1,4 @@
-use super::{client_id_configured, Activity, DiscordState, PresenceCommand, APP_ASSET};
+use super::{client_id_configured, Activity, DiscordState, PresenceCommand};
 use discord_rich_presence::activity::{Activity as RpcActivity, ActivityType, Assets, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 use serde_json::{json, Value};
@@ -9,7 +9,7 @@ use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 const CLIENT_ID: &str = super::DISCORD_CLIENT_ID;
-const REPO_URL: &str = "https://github.com/erezeth/KyoPresence";
+const WEBSITE_URL: &str = "https://erezeth.github.io/KyoPresence/";
 
 /// Owns the Discord named-pipe connection on its own thread: the crate is
 /// blocking, and a dedicated thread makes "reconnect" a plain loop.
@@ -121,12 +121,10 @@ fn to_rpc(a: &Activity) -> RpcActivity<'_> {
     let mut rpc = RpcActivity::new()
         .activity_type(ActivityType::Listening)
         .details(a.details.as_str())
-        .state(a.state.as_str())
-        .assets(
-            Assets::new()
-                .large_image(a.art_url.as_deref().unwrap_or(APP_ASSET))
-                .large_text(a.large_text.as_str()),
-        );
+        .state(a.state.as_str());
+    if let Some(art) = a.art_url.as_deref() {
+        rpc = rpc.assets(Assets::new().large_image(art));
+    }
     if let (Some(start), Some(end)) = (a.start_ms, a.end_ms) {
         rpc = rpc.timestamps(Timestamps::new().start(start as i64).end(end as i64));
     }
@@ -140,10 +138,11 @@ fn activity_json(a: &Activity) -> Value {
     // Header "Listening to <name>": name is the Discord app name (Apple Music
     // in the Developer Portal). The library cannot send this field.
     payload["status_display_type"] = json!(0);
-    if let Some(assets) = payload.get_mut("assets").and_then(Value::as_object_mut) {
-        assets.insert("large_url".to_string(), json!(REPO_URL));
+    if a.art_url.is_some() {
+        if let Some(assets) = payload.get_mut("assets").and_then(Value::as_object_mut) {
+            assets.insert("large_url".to_string(), json!(WEBSITE_URL));
+        }
     }
-    payload["buttons"] = json!([{ "label": "View Repository", "url": REPO_URL }]);
     payload
 }
 
@@ -172,7 +171,7 @@ pub fn retry_delay(attempt: u32) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{activity_json, retry_delay, Activity, APP_ASSET, REPO_URL};
+    use super::{activity_json, retry_delay, Activity, WEBSITE_URL};
     use std::time::Duration;
 
     #[test]
@@ -185,37 +184,35 @@ mod tests {
     }
 
     #[test]
-    fn payload_links_large_image_and_adds_button() {
+    fn no_assets_without_artwork_so_discord_uses_the_app_icon() {
         let a = Activity {
             details: "Song".into(),
             state: "Album - Artist".into(),
             start_ms: None,
             end_ms: None,
-            large_text: "Kyo Presence".into(),
             art_url: None,
         };
         let p = activity_json(&a);
         assert_eq!(p["status_display_type"], 0);
         assert_eq!(p["details"], "Song");
         assert_eq!(p["state"], "Album - Artist");
-        assert_eq!(p["assets"]["large_text"], "Kyo Presence");
-        assert_eq!(p["assets"]["large_image"], APP_ASSET);
-        assert_eq!(p["assets"]["large_url"], REPO_URL);
-        assert_eq!(p["buttons"][0]["label"], "View Repository");
-        assert_eq!(p["buttons"][0]["url"], REPO_URL);
+        assert!(p.get("assets").is_none());
+        assert!(p.get("buttons").is_none());
     }
 
     #[test]
-    fn artwork_url_replaces_the_static_icon() {
+    fn artwork_links_to_the_project_site_without_asset_text() {
         let a = Activity {
             details: "Song".into(),
             state: "Album - Artist".into(),
             start_ms: None,
             end_ms: None,
-            large_text: "Kyo Presence".into(),
             art_url: Some("https://x/600x600bb.jpg".into()),
         };
         let p = activity_json(&a);
         assert_eq!(p["assets"]["large_image"], "https://x/600x600bb.jpg");
+        assert_eq!(p["assets"]["large_url"], WEBSITE_URL);
+        assert!(p["assets"].get("large_text").is_none());
+        assert!(p.get("buttons").is_none());
     }
 }

@@ -9,8 +9,6 @@ use serde::Serialize;
 /// Left as a placeholder on purpose: an empty/invalid ID just shows
 /// "Not configured" instead of failing silently.
 pub const DISCORD_CLIENT_ID: &str = "1577281476217675850";
-pub const DISCORD_APP_NAME: &str = "Kyo Presence";
-pub const APP_ASSET: &str = "apple_music";
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -45,7 +43,6 @@ pub struct Activity {
     pub state: String,
     pub start_ms: Option<u64>,
     pub end_ms: Option<u64>,
-    pub large_text: String,
     pub art_url: Option<String>,
 }
 
@@ -100,7 +97,6 @@ pub fn build_activity(
         state,
         start_ms,
         end_ms,
-        large_text: DISCORD_APP_NAME.to_string(),
         art_url,
     })
 }
@@ -129,7 +125,6 @@ mod tests {
         let a = build_activity(&track(true), &Config::default(), 1_000_000, None).unwrap();
         assert_eq!(a.details, "Song");
         assert_eq!(a.state, "Album - Artist");
-        assert_eq!(a.large_text, "Kyo Presence");
         assert_eq!(a.start_ms, Some(955_000));
         assert_eq!(a.end_ms, Some(1_155_000));
     }
@@ -162,7 +157,6 @@ mod tests {
         let a = build_activity(&track(true), &cfg, 1_000_000, None).unwrap();
         assert_eq!(a.details, "");
         assert_eq!(a.state, "");
-        assert_eq!(a.large_text, "Kyo Presence");
     }
 
     #[test]
