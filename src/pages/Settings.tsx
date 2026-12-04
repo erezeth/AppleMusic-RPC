@@ -76,8 +76,8 @@ export function Settings({ snapshot, updateConfig }: SettingsProps) {
           onChange={(value) => set({ show_progress: value })}
         />
         <Toggle
-          label="Show album artwork in the dashboard"
-          hint="Artwork never leaves this machine: Discord gets a static app icon, not your album cover."
+          label="Show album artwork"
+          hint="Dashboard art stays local. Discord uses the public iTunes artwork URL; this sends track/artist/album to Apple's search API."
           checked={config.show_album_art}
           onChange={(value) => set({ show_album_art: value })}
         />
@@ -123,7 +123,7 @@ export function Settings({ snapshot, updateConfig }: SettingsProps) {
 
       <Section
         title="Privacy"
-        description="Everything stays on this PC. No history, no telemetry, no uploads."
+        description="No history, no telemetry, no uploads. Artwork lookup sends track metadata to Apple."
       >
         <Toggle
           label="Show listening activity"
@@ -132,8 +132,9 @@ export function Settings({ snapshot, updateConfig }: SettingsProps) {
           onChange={(value) => set({ rich_presence_enabled: value })}
         />
         <p className="py-3 text-xs leading-relaxed text-zinc-500">
-          The app talks only to the Discord desktop app over a local named pipe. Metadata is read
-          from Windows media sessions in memory and is never written to disk or sent anywhere else.
+          The app talks to the Discord desktop app over a local named pipe. When album artwork is
+          on, it also queries Apple's iTunes Search API with the track title, artist, and album, and
+          caches the public artwork URL in memory. Metadata is never written to disk.
         </p>
       </Section>
 
@@ -149,8 +150,8 @@ export function Settings({ snapshot, updateConfig }: SettingsProps) {
           </div>
         </dl>
         <ul className="mt-2 space-y-1.5 border-t border-white/5 pt-3 text-xs leading-relaxed text-zinc-500">
-          <li>Album art in Discord is not possible without hosting it; the dashboard shows it instead.</li>
-          <li>Discord shows "Listening to" plus the app name, then track/album info and Kyo Presence.</li>
+          <li>Discord artwork comes from the iTunes Search API; without a match it uses the static app icon.</li>
+          <li>Discord shows "Listening to" plus the app name, then the track title and album - artist.</li>
           <li>Only the Apple Music Store app is detected; iTunes classic is not supported.</li>
         </ul>
       </Section>

@@ -214,6 +214,7 @@ fn read_session(session: &Session, art: &ArtCache, force_art: bool) -> Option<Tr
 
     let artist = opt_text(props.Artist()).map(|value| clean_metadata(&value));
     let album = opt_text(props.AlbumTitle()).map(|value| clean_metadata(&value));
+    let (artist, album) = split_artist_album(artist, album);
     let (position_ms, duration_ms) = timeline(session);
     let id = track_id(&app_id, &title, artist.as_deref(), album.as_deref());
     let art_url = art.get(&id, force_art, || {
@@ -264,6 +265,24 @@ fn opt_text(value: windows::core::Result<HSTRING>) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+/// Apple Music often leaves `AlbumTitle` empty and reports `Artist` as
+/// "Artist - Album". Split that so artwork matching and the dashboard see the
+/// real fields.
+fn split_artist_album(
+    artist: Option<String>,
+    album: Option<String>,
+) -> (Option<String>, Option<String>) {
+    match (artist, album) {
+        (Some(artist), None) => match artist.split_once(" - ") {
+            Some((a, b)) if !a.trim().is_empty() && !b.trim().is_empty() => {
+                (Some(a.trim().to_string()), Some(b.trim().to_string()))
+            }
+            _ => (Some(artist), None),
+        },
+        other => other,
+    }
+}
+
 fn read_thumbnail(reference: IRandomAccessStreamReference) -> Option<Vec<u8>> {
     let stream = reference.OpenReadAsync().ok()?.get().ok()?;
     let size = stream.Size().ok()?;
@@ -281,7 +300,23 @@ fn read_thumbnail(reference: IRandomAccessStreamReference) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::ArtCache;
+    use super::{split_artist_album, ArtCache};
+
+    #[test]
+    fn splits_artist_and_album_when_album_is_missing() {
+        assert_eq!(
+            split_artist_album(Some("Ed Sheeran - x (Deluxe Edition)".into()), None),
+            (Some("Ed Sheeran".into()), Some("x (Deluxe Edition)".into()))
+        );
+        assert_eq!(
+            split_artist_album(Some("Artist".into()), Some("Album".into())),
+            (Some("Artist".into()), Some("Album".into()))
+        );
+        assert_eq!(
+            split_artist_album(Some("No Separator".into()), None),
+            (Some("No Separator".into()), None)
+        );
+    }
 
     #[test]
     fn art_cache_refreshes_when_forced() {

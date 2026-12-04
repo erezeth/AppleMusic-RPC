@@ -201,6 +201,9 @@ impl AppState {
                 (Some(track), true) => self.artwork.lookup(track),
                 _ => None,
             };
+            if inner.art_url != art_url {
+                log::info!("artwork url: {art_url:?}");
+            }
             inner.art_url = art_url;
             match desired_of(&inner) {
                 Some(activity) => {

@@ -1,4 +1,4 @@
-use crate::media::Track;
+use crate::media::{clean_metadata, Track};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use windows::core::HSTRING;
 use windows::Foundation::Uri;
 use windows::Web::Http::HttpClient;
+use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED};
 
 const CACHE_LIMIT: usize = 256;
 
@@ -32,9 +33,15 @@ impl ArtworkResolver {
         let spawned = std::thread::Builder::new()
             .name("artwork".into())
             .spawn(move || {
+                unsafe {
+                    let _ = RoInitialize(RO_INIT_MULTITHREADED);
+                }
                 let url = fetch(&track);
                 this.store(key, url);
                 this.busy.store(false, Ordering::SeqCst);
+                unsafe {
+                    RoUninitialize();
+                }
             });
         if spawned.is_err() {
             self.busy.store(false, Ordering::SeqCst);
@@ -130,7 +137,7 @@ fn pick_artwork(json: &Value, track: &Track) -> Option<String> {
 }
 
 fn normalize(s: &str) -> String {
-    s.trim().to_lowercase()
+    clean_metadata(s).trim().to_lowercase()
 }
 
 #[cfg(test)]
@@ -171,6 +178,11 @@ mod tests {
             {"trackName": "Other", "artistName": "Artist", "collectionName": "Album", "artworkUrl100": "https://x/100x100bb.jpg"}
         ]});
         assert_eq!(pick_artwork(&json, &track()), None);
+    }
+
+    #[test]
+    fn normalization_ignores_dash_style() {
+        assert_eq!(normalize("Album — Deluxe"), normalize("Album - Deluxe"));
     }
 
     #[test]

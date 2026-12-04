@@ -25,8 +25,16 @@ if (!source) {
 const sourcePath = path.join(dir, source);
 const targetPath = path.join(dir, targetName);
 
-fs.rmSync(targetPath, { force: true });
+const backupPath = `${targetPath}.${Date.now()}.old`;
+if (fs.existsSync(targetPath)) {
+  fs.renameSync(targetPath, backupPath);
+}
 fs.renameSync(sourcePath, targetPath);
+try {
+  fs.rmSync(backupPath, { force: true, maxRetries: 10, retryDelay: 200 });
+} catch (err) {
+  console.warn(`Kept ${path.basename(backupPath)}: ${err.message}`);
+}
 fs.rmSync(sourcePath, { force: true });
 
 console.log(`Renamed ${source} -> ${targetName}`);
