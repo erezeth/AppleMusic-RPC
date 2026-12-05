@@ -44,6 +44,7 @@ pub struct Activity {
     pub start_ms: Option<u64>,
     pub end_ms: Option<u64>,
     pub art_url: Option<String>,
+    pub large_text: Option<String>,
 }
 
 pub enum PresenceCommand {
@@ -69,18 +70,28 @@ pub fn build_activity(
         String::new()
     };
 
-    let mut meta: Vec<String> = Vec::new();
-    if cfg.show_album {
-        if let Some(album) = &track.album {
-            meta.push(clean_metadata(album));
-        }
-    }
-    if cfg.show_artist {
-        if let Some(artist) = &track.artist {
-            meta.push(clean_metadata(artist));
-        }
-    }
-    let state = truncate_chars(&meta.join(" - "), 128);
+    let artist = if cfg.show_artist {
+        track
+            .artist
+            .as_deref()
+            .map(|artist| truncate_chars(&clean_metadata(artist), 128))
+    } else {
+        None
+    };
+    let album = if cfg.show_album {
+        track
+            .album
+            .as_deref()
+            .map(|album| truncate_chars(&clean_metadata(album), 128))
+    } else {
+        None
+    };
+    // No artist line: let the album take the second line instead of being
+    // stranded on the large-image text line.
+    let (state, large_text) = match artist {
+        Some(artist) => (artist, album),
+        None => (album.unwrap_or_default(), None),
+    };
 
     // Discord animates the progress bar from these two timestamps, so no
     // per-second IPC traffic is needed.
@@ -98,6 +109,7 @@ pub fn build_activity(
         start_ms,
         end_ms,
         art_url,
+        large_text,
     })
 }
 
@@ -124,7 +136,8 @@ mod tests {
     fn playing_with_progress_gets_timestamps() {
         let a = build_activity(&track(true), &Config::default(), 1_000_000, None).unwrap();
         assert_eq!(a.details, "Song");
-        assert_eq!(a.state, "Album - Artist");
+        assert_eq!(a.state, "Artist");
+        assert_eq!(a.large_text.as_deref(), Some("Album"));
         assert_eq!(a.start_ms, Some(955_000));
         assert_eq!(a.end_ms, Some(1_155_000));
     }
@@ -147,6 +160,17 @@ mod tests {
     }
 
     #[test]
+    fn album_fills_the_second_line_when_artist_is_hidden() {
+        let cfg = Config {
+            show_artist: false,
+            ..Config::default()
+        };
+        let a = build_activity(&track(true), &cfg, 1_000_000, None).unwrap();
+        assert_eq!(a.state, "Album");
+        assert_eq!(a.large_text, None);
+    }
+
+    #[test]
     fn hidden_fields_leave_body_empty() {
         let cfg = Config {
             show_track_title: false,
@@ -157,6 +181,7 @@ mod tests {
         let a = build_activity(&track(true), &cfg, 1_000_000, None).unwrap();
         assert_eq!(a.details, "");
         assert_eq!(a.state, "");
+        assert_eq!(a.large_text, None);
     }
 
     #[test]
@@ -167,7 +192,8 @@ mod tests {
         };
         let a = build_activity(&track(true), &cfg, 1_000_000, None).unwrap();
         assert_eq!(a.details, "");
-        assert_eq!(a.state, "Album - Artist");
+        assert_eq!(a.state, "Artist");
+        assert_eq!(a.large_text.as_deref(), Some("Album"));
     }
 
     #[test]
@@ -184,6 +210,7 @@ mod tests {
         t.album = Some("Album — Deluxe".into());
         let a = build_activity(&t, &Config::default(), 1_000_000, None).unwrap();
         assert_eq!(a.details, "Song");
-        assert_eq!(a.state, "Album - Deluxe - Artist");
+        assert_eq!(a.state, "Artist");
+        assert_eq!(a.large_text.as_deref(), Some("Album - Deluxe"));
     }
 }

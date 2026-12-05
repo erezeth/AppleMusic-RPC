@@ -10,6 +10,10 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 const CLIENT_ID: &str = super::DISCORD_CLIENT_ID;
 const WEBSITE_URL: &str = "https://erezeth.github.io/KyoPresence/";
+// shortcut: this pins the current app icon hash; refresh it if the icon
+// changes in the Developer Portal.
+const APP_ICON_URL: &str =
+    "https://cdn.discordapp.com/app-icons/1577281476217675850/e531e87b23b049b7c216401841102654.png";
 
 /// Owns the Discord named-pipe connection on its own thread: the crate is
 /// blocking, and a dedicated thread makes "reconnect" a plain loop.
@@ -118,13 +122,15 @@ fn connect() -> Result<DiscordIpcClient, String> {
 }
 
 fn to_rpc(a: &Activity) -> RpcActivity<'_> {
+    let mut assets = Assets::new().large_image(a.art_url.as_deref().unwrap_or(APP_ICON_URL));
+    if let Some(text) = a.large_text.as_deref() {
+        assets = assets.large_text(text);
+    }
     let mut rpc = RpcActivity::new()
         .activity_type(ActivityType::Listening)
         .details(a.details.as_str())
-        .state(a.state.as_str());
-    if let Some(art) = a.art_url.as_deref() {
-        rpc = rpc.assets(Assets::new().large_image(art));
-    }
+        .state(a.state.as_str())
+        .assets(assets);
     if let (Some(start), Some(end)) = (a.start_ms, a.end_ms) {
         rpc = rpc.timestamps(Timestamps::new().start(start as i64).end(end as i64));
     }
@@ -138,10 +144,8 @@ fn activity_json(a: &Activity) -> Value {
     // Header "Listening to <name>": name is the Discord app name (Apple Music
     // in the Developer Portal). The library cannot send this field.
     payload["status_display_type"] = json!(0);
-    if a.art_url.is_some() {
-        if let Some(assets) = payload.get_mut("assets").and_then(Value::as_object_mut) {
-            assets.insert("large_url".to_string(), json!(WEBSITE_URL));
-        }
+    if let Some(assets) = payload.get_mut("assets").and_then(Value::as_object_mut) {
+        assets.insert("large_url".to_string(), json!(WEBSITE_URL));
     }
     payload
 }
@@ -171,7 +175,7 @@ pub fn retry_delay(attempt: u32) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{activity_json, retry_delay, Activity, WEBSITE_URL};
+    use super::{activity_json, retry_delay, Activity, APP_ICON_URL, WEBSITE_URL};
     use std::time::Duration;
 
     #[test]
@@ -184,35 +188,53 @@ mod tests {
     }
 
     #[test]
-    fn no_assets_without_artwork_so_discord_uses_the_app_icon() {
+    fn missing_artwork_falls_back_to_clickable_app_icon() {
         let a = Activity {
             details: "Song".into(),
-            state: "Album - Artist".into(),
+            state: "Artist".into(),
             start_ms: None,
             end_ms: None,
             art_url: None,
+            large_text: Some("Album".into()),
         };
         let p = activity_json(&a);
         assert_eq!(p["status_display_type"], 0);
         assert_eq!(p["details"], "Song");
-        assert_eq!(p["state"], "Album - Artist");
-        assert!(p.get("assets").is_none());
+        assert_eq!(p["state"], "Artist");
+        assert_eq!(p["assets"]["large_image"], APP_ICON_URL);
+        assert_eq!(p["assets"]["large_url"], WEBSITE_URL);
+        assert_eq!(p["assets"]["large_text"], "Album");
         assert!(p.get("buttons").is_none());
     }
 
     #[test]
-    fn artwork_links_to_the_project_site_without_asset_text() {
+    fn artwork_links_to_the_project_site_and_carries_the_album() {
         let a = Activity {
             details: "Song".into(),
-            state: "Album - Artist".into(),
+            state: "Artist".into(),
             start_ms: None,
             end_ms: None,
             art_url: Some("https://x/600x600bb.jpg".into()),
+            large_text: Some("Album".into()),
         };
         let p = activity_json(&a);
         assert_eq!(p["assets"]["large_image"], "https://x/600x600bb.jpg");
         assert_eq!(p["assets"]["large_url"], WEBSITE_URL);
-        assert!(p["assets"].get("large_text").is_none());
+        assert_eq!(p["assets"]["large_text"], "Album");
         assert!(p.get("buttons").is_none());
+    }
+
+    #[test]
+    fn no_large_text_when_album_is_hidden() {
+        let a = Activity {
+            details: "Song".into(),
+            state: "Artist".into(),
+            start_ms: None,
+            end_ms: None,
+            art_url: None,
+            large_text: None,
+        };
+        let p = activity_json(&a);
+        assert!(p["assets"].get("large_text").is_none());
     }
 }

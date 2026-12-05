@@ -514,6 +514,7 @@ mod tests {
             start_ms: None,
             end_ms: None,
             art_url: None,
+            large_text: None,
         });
         assert!(desired_of(&state).is_some());
 
